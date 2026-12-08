@@ -32,7 +32,7 @@ Rules:
 ## Task status
 
 Current phase: **0 — Project setup**
-Next task: **0.1 — Repo scaffold**
+Next task: **0.2 — Load Olist CSVs via `datadesk seed olist`**
 
 ## Session log
 
@@ -45,3 +45,16 @@ Next task: **0.1 — Repo scaffold**
 - Stopped at: (if mid-task, exact stopping point)
 - Next: task X.Z
 -->
+
+### Session 1 — 2026-12-09 — Task 0.1 (Repo scaffold) ✅
+- Read: blueprint L68302–68789 (Lesson 11.1: twelve domains, control vs execution plane, state ownership, inward dependency direction, trust boundaries, ADRs). General primer taught: modular monolith vs microservices, src layout, pyproject/entry points, ports & adapters, schema-as-code. Knowledge check answered; Q3 (state ownership) and Q4 (vector-DB rationale: transactional consistency, not "same row") re-taught.
+- Built (file-by-file, all lines explained):
+  - `pyproject.toml`, `.python-version` (3.12), `.gitignore`, `uv.lock` — uv-managed editable install; `datadesk` entry point.
+  - `src/datadesk/`: `__init__.py` (version), `cli.py` (Typer, `--version`), `config.py` (pydantic-settings, `DATADESK_*` env), `db.py` (engine factory, pool_pre_ping).
+  - Domain skeletons `shared/ memory/ semantic/ harness/ analytics/` — ownership contracts in docstrings.
+  - `docker-compose.yml` — pgvector/pgvector:pg16, healthcheck, named volume, host port **54320**.
+  - Alembic: `alembic.ini` + `migrations/` wired to `get_settings()` (no hardcoded URL); migration `5db0a11de417` enables pgvector (idempotent).
+  - `tests/`: package, CLI, config, **architecture test** (AST-enforced import rules), DB integration tests (skip when DB unreachable).
+- Verified: 12/12 tests pass; ruff check/format clean; `alembic upgrade head` applied; `vector 1.0.0` enabled; `datadesk --version` → 0.1.0.
+- Environment notes: host ports 5432/5433/5434 are occupied by pre-existing Postgres instances on this machine → DataDesk DB published on **54320** (compose + config default + tests moved together). Docker Desktop must be running for integration tests; they skip gracefully otherwise.
+- Next: task 0.2 — Olist seed command. Read blueprint L9368 and L7721–7727 first.

@@ -51,7 +51,7 @@ See [ADR-0001](adr/0001-phase-order-and-stack.md). Summary:
 
 | # | Task | Blueprint reference | Status |
 |---|------|--------------------|--------|
-| 0.1 | Repo scaffold: `pyproject.toml`, `src/datadesk/` package, docker-compose (postgres+pgvector), Alembic, CLI skeleton, test layout | [Lesson 11.1 — final architecture & first buildable slice](../ChatGPT-DataDesk%20Project%20Blueprint-20261204-1750.md) L68302–68789 (11.2 repo structure not yet written in blueprint — we design it from 11.1 principles) | [ ] |
+| 0.1 | Repo scaffold: `pyproject.toml`, `src/datadesk/` package, docker-compose (postgres+pgvector), Alembic, CLI skeleton, test layout | [Lesson 11.1 — final architecture & first buildable slice](../ChatGPT-DataDesk%20Project%20Blueprint-20261204-1750.md) L68302–68789 (11.2 repo structure not yet written in blueprint — we design it from 11.1 principles) | [x] |
 | 0.2 | Load Olist CSVs via `datadesk seed olist` (versioned, idempotent) | L9368 (local Olist development), L7721–7727 (Olist tables) | [ ] |
 | 0.3 | ADR register started (`docs/adr/`) | L68615–68692 | [ ] |
 

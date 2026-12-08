@@ -1,0 +1,21 @@
+services:
+  db:
+    image: pgvector/pgvector:pg16
+    container_name: datadesk-db
+    environment:
+      POSTGRES_USER: datadesk
+      POSTGRES_PASSWORD: datadesk
+      POSTGRES_DB: datadesk
+    ports:
+      # Host 54320: dev machines may already run Postgres on 5432/5433/5434.
+      - "54320:5432"
+    volumes:
+      - datadesk_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U datadesk -d datadesk"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  datadesk_pgdata:
