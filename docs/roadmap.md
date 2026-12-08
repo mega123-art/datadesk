@@ -7,13 +7,34 @@ Every task below links to the blueprint lesson and its **exact line range** (`L<
 
 ## Working agreement (how we build)
 
-1. **Read first, code second — two layers.** Each phase starts with a **general primer** (what the topic is, the strategies that exist in the field, real systems and their trade-offs), *then* the referenced blueprint lines showing DataDesk's specific design choices. Concepts are explained before any code. Nothing is skipped inside a covered lesson.
+1. **Read first, code second — two layers.** Each phase starts with a **general primer** (what the topic is, the strategies that exist in the field, real systems and their trade-offs), *then* the referenced blueprint lines showing DataDesk's specific design choices. Subtopics get their own mini-primers (see table below). Concepts are explained before any code. Nothing is skipped inside a covered lesson.
 2. **No script dumps.** Code is written incrementally, file by file, with every line explained. No throwaway scripts, no notebook junk, no "here's 500 lines, figure it out".
 3. **Everything goes through the package.** Schema changes = Alembic migrations. Seed data = typed CLI commands (`datadesk seed ...`). Experiments = eval tests, not loose files.
 4. **Each task ships with tests/evals.** Evaluation is cross-cutting from day 1, not bolted on at the end.
 5. **Edge-case subsections** inside covered lessons are still *read and summarized*; only their full implementation may be deferred, and it gets a checkbox here so it is never silently dropped.
 6. **Memory integrity rule**: the memory/AI core is never simplified for convenience. Claims model, bitemporal versioning, evidence separation, three status dimensions, governance, and isolation are non-negotiable from Phase 1. Any deviation from the blueprint's memory design requires a new ADR **and** benchmark evidence that quality is not harmed.
 7. Progress is tracked by the checkboxes in this file.
+
+## Subtopic primers (general explanation at the start of the attached task)
+
+Every task begins with concepts explained in general terms before DataDesk's design. Where a subtopic is a field of its own, we teach a mini-primer first:
+
+| Subtopic primer (general field) | Taught before task |
+|---|---|
+| Retrieval strategies: BM25/lexical, embeddings & chunking, hybrid search, RRF, rerankers (cross-encoders, ColBERT), real systems (Elasticsearch, Vespa, Qdrant, pgvector) | 1.10 |
+| Entity resolution & record linkage: blocking, similarity metrics, thresholds, transitive matching, real tools (dedupe, Splink) | 1.7 |
+| Knowledge graphs: RDF vs property graphs, when a graph DB is/isn't needed | 1.7 |
+| Consolidation & truth maintenance: belief revision, dedup vs corroboration, conflict handling in knowledge bases | 1.8 |
+| Evaluation engineering: benchmark design, LLM-as-judge pitfalls, agent benchmarks in the wild (HELM, AgentBench, τ-bench), ablations | 1.15 |
+| Embeddings & structured output: how embedding models work, JSON/schema-constrained generation, provider differences | 1.5 |
+| Prompt injection & AI security: OWASP LLM Top 10, direct/indirect injection, real attack cases, defense layers | 2.13 |
+| Durable execution: workflow engines in the wild (Temporal, Restate, DBOS), checkpoint/replay semantics | 4.7 |
+| SQL parsing & validation: ASTs, SQLGlot, dialect transpilation, policy enforcement | 3.7 |
+| Statistical verification: Simpson's paradox, mix effects, significance basics for analytics | 3.8 |
+| Model gateway patterns: routing, fallbacks, capability differences across providers | 2.6 |
+| Token economics: context windows, pricing, caching, compression trade-offs | 2.10 |
+
+Rule: if during any task a concept appears that isn't covered by a primer or the blueprint reading, we stop and explain it generally first. No unexplained machinery.
 
 ## Locked decisions
 
