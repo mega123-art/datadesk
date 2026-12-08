@@ -7,7 +7,7 @@ Every task below links to the blueprint lesson and its **exact line range** (`L<
 
 ## Working agreement (how we build)
 
-1. **Read first, code second.** Before each task we read the referenced blueprint lines together and explain the concepts. Nothing is skipped inside a covered lesson.
+1. **Read first, code second — two layers.** Each phase starts with a **general primer** (what the topic is, the strategies that exist in the field, real systems and their trade-offs), *then* the referenced blueprint lines showing DataDesk's specific design choices. Concepts are explained before any code. Nothing is skipped inside a covered lesson.
 2. **No script dumps.** Code is written incrementally, file by file, with every line explained. No throwaway scripts, no notebook junk, no "here's 500 lines, figure it out".
 3. **Everything goes through the package.** Schema changes = Alembic migrations. Seed data = typed CLI commands (`datadesk seed ...`). Experiments = eval tests, not loose files.
 4. **Each task ships with tests/evals.** Evaluation is cross-cutting from day 1, not bolted on at the end.
@@ -38,6 +38,7 @@ See [ADR-0001](adr/0001-phase-order-and-stack.md). Summary:
 
 | # | Task | Blueprint reference | Status |
 |---|------|--------------------|--------|
+| 1.0 | **Primer (general)**: What is agent memory? Why LLMs are stateless. Memory types (working / episodic / semantic / procedural). Strategies: context stuffing, summarization/compression, RAG/vector memory, structured claim memory, knowledge graphs, parametric (fine-tuning). Real systems: MemGPT/Letta, Mem0, Zep, generative agents. Trade-offs and where DataDesk sits | Taught from general knowledge; then contrasted with blueprint [7.11 Part 1](../ChatGPT-DataDesk%20Project%20Blueprint-20261204-1750.md) L16239–16384 | [ ] |
 | 1.1 | **Read**: Context engineering — memory vs context, just-in-time context | [Lesson 2](../ChatGPT-DataDesk%20Project%20Blueprint-20261204-1750.md) L1085–1479 | [ ] |
 | 1.2 | **Read**: Retrieval engine — 4 retrieval methods, hybrid pipeline, RRF, reranking | [Lesson 3](../ChatGPT-DataDesk%20Project%20Blueprint-20261204-1750.md) L1512–1869 | [ ] |
 | 1.3 | **Read**: Persistent memory architecture — claims not paragraphs, 6 components, bitemporal, conflicts, metric registry, episodic/semantic/procedural | [Lesson 4](../ChatGPT-DataDesk%20Project%20Blueprint-20261204-1750.md) L2628–3719 | [ ] |
@@ -58,6 +59,7 @@ See [ADR-0001](adr/0001-phase-order-and-stack.md). Summary:
 
 | # | Task | Blueprint reference | Status |
 |---|------|--------------------|--------|
+| 2.0 | **Primer (general)**: What is an agent harness? Agent loop anatomy (model → tool → observe → repeat). How real harnesses work: Claude Code, OpenAI Agents SDK, LangGraph, smolagents. Framework-controlled vs own-the-loop vs hybrid. Where DataDesk's design sits | Taught from general knowledge; then contrasted with blueprint [Lesson 1](../ChatGPT-DataDesk%20Project%20Blueprint-20261204-1750.md) L37–140 | [ ] |
 | 2.1 | **Read**: Harness concepts, conversation vs run, execution loop, run state, adaptive router | [Lesson 1 / Step 1](../ChatGPT-DataDesk%20Project%20Blueprint-20261204-1750.md) L37–1055 | [ ] |
 | 2.2 | **Read + Build**: Control loop, model interaction layer, tool contracts, registry, discovery, invocation lifecycle | [7.10 §1–9](../ChatGPT-DataDesk%20Project%20Blueprint-20261204-1750.md) L13789–14429 | [ ] |
 | 2.3 | **Build**: Checkpointing, exactly-once execution, failure recovery, budgets, policy engine | [7.10 §12–16](../ChatGPT-DataDesk%20Project%20Blueprint-20261204-1750.md) L14615–15071 | [ ] |
@@ -78,6 +80,7 @@ See [ADR-0001](adr/0001-phase-order-and-stack.md). Summary:
 
 | # | Task | Blueprint reference | Status |
 |---|------|--------------------|--------|
+| 3.0 | **Primer (general)**: Text-to-SQL landscape — naive prompting vs schema-linking vs semantic layers vs plan-IR approaches. Why naive text-to-SQL fails (joins, grain, metric ambiguity). Real systems: Vanna, DB-GPT, WrenAI, looker-style semantic layers. Where DataDesk sits | Taught from general knowledge; then contrasted with blueprint [Lesson 7 §1–2](../ChatGPT-DataDesk%20Project%20Blueprint-20261204-1750.md) L5580–5632 | [ ] |
 | 3.1 | **Read**: Analytical Intelligence Engine pipeline overview | [Lesson 7](../ChatGPT-DataDesk%20Project%20Blueprint-20261204-1750.md) L5562–5945 | [ ] |
 | 3.2 | **Question Understanding component** (intent, metric, periods, dimensions, ambiguity detection — never silently invent definitions) + adaptive query strategy — 5 routes, capability registry, routing eval | [Lesson 7 §3](../ChatGPT-DataDesk%20Project%20Blueprint-20261204-1750.md) L5634–5693; [7.1](../ChatGPT-DataDesk%20Project%20Blueprint-20261204-1750.md) L6048–6384 | [ ] |
 | 3.3 | Investigation engine — task graphs, dynamic replanning, artifacts, budgets, stopping conditions | [7.2](../ChatGPT-DataDesk%20Project%20Blueprint-20261204-1750.md) L6404–7059 | [ ] |
@@ -106,6 +109,7 @@ See [ADR-0001](adr/0001-phase-order-and-stack.md). Summary:
 
 | # | Task | Blueprint reference | Status |
 |---|------|--------------------|--------|
+| 4.0 | **Primer (general)**: Multi-agent patterns in the field — supervisor/worker, hierarchical, debate, blackboard, swarm/handoffs. Anthropic's multi-agent research system vs single-agent findings. When multi-agent helps vs hurts (cost, coordination, context fragmentation). Where DataDesk's Option C sits | Taught from general knowledge; then contrasted with blueprint [L340–555](../ChatGPT-DataDesk%20Project%20Blueprint-20261204-1750.md) L340–555 | [ ] |
 | 4.1 | **Read**: Single vs multi-agent, specialist agents vs specialist tools, which architecture DataDesk uses | [7.10 §21–24](../ChatGPT-DataDesk%20Project%20Blueprint-20261204-1750.md) L15350–15539 | [ ] |
 | 4.2 | **Build**: Four coordination patterns (supervisor/orchestrator delegation etc.), choose per task | [7.10 §25](../ChatGPT-DataDesk%20Project%20Blueprint-20261204-1750.md) L15539–15631 | [ ] |
 | 4.3 | **Build**: Parallel agents + shared context isolation (what is shared, what stays private) | [7.10 §26](../ChatGPT-DataDesk%20Project%20Blueprint-20261204-1750.md) L15631–15688 | [ ] |
