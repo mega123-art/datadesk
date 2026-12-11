@@ -53,6 +53,7 @@ See [ADR-0001](adr/0001-phase-order-and-stack.md). Summary:
 |---|------|--------------------|--------|
 | 0.1 | Repo scaffold: `pyproject.toml`, `src/datadesk/` package, docker-compose (postgres+pgvector), Alembic, CLI skeleton, test layout | [Lesson 11.1 — final architecture & first buildable slice](../ChatGPT-DataDesk%20Project%20Blueprint-20261204-1750.md) L68302–68789 (11.2 repo structure not yet written in blueprint — we design it from 11.1 principles) | [x] |
 | 0.2 | Load Olist CSVs via `datadesk seed olist` (versioned, idempotent) | L9368 (local Olist development), L7721–7727 (Olist tables) | [ ] |
+| 0.2b | Synthetic memory scenario set via `datadesk seed scenarios` — multi-session conversations + documents about the Olist business with planted conflicts, corrections, entity aliases, time-varying facts, and poisoning attempts; versioned answer key (claim / relationship / temporal ground truth). Feeds 1.7, 1.8, 1.11, 1.14, 1.15 and 4.8 | [7.14](../ChatGPT-DataDesk%20Project%20Blueprint-20261204-1750.md) scenarios L22198–22416, adversarial L23136–23228; [Lesson 4 §15](../ChatGPT-DataDesk%20Project%20Blueprint-20261204-1750.md) L3651–3679 | [ ] |
 | 0.3 | ADR register started (`docs/adr/`) | L68615–68692 | [ ] |
 
 ## Phase 1 — Memory + LLM core
@@ -75,6 +76,14 @@ See [ADR-0001](adr/0001-phase-order-and-stack.md). Summary:
 | 1.13 | **Build**: Retrieval caching + freshness (scope-aware keys, invalidation events) | [7.12 §12](../ChatGPT-DataDesk%20Project%20Blueprint-20261204-1750.md) L19254–19323 | [ ] |
 | 1.14 | **Build**: Memory poisoning defense — trust boundary, instructions vs evidence, quarantine, tenant isolation | [7.11 Part 10](../ChatGPT-DataDesk%20Project%20Blueprint-20261204-1750.md) L17705–17807; [7.12 §11](../ChatGPT-DataDesk%20Project%20Blueprint-20261204-1750.md) L19173–19254; [8.5 §11–12](../ChatGPT-DataDesk%20Project%20Blueprint-20261204-1750.md) L34187–34382 | [ ] |
 | 1.15 | **Eval**: Memory benchmark engine — multi-session scenarios, claim/relationship/temporal ground truth, formation/consolidation/retrieval/use metrics, baselines A–E (stateless → history → vector-only → structured → governed), ablations, leakage-safe splits, adversarial poisoning cases | [7.14](../ChatGPT-DataDesk%20Project%20Blueprint-20261204-1750.md) L22103–23817 (scenarios L22198–22416, baselines L23328–23428, adversarial L23136–23228); [Lesson 4 §15](../ChatGPT-DataDesk%20Project%20Blueprint-20261204-1750.md) L3651–3679 | [ ] |
+
+### Phase 1 build order — two passes, same depth
+
+**Order only, not scope.** Every task above is built in full, at the depth written. No task is cut, shortened or made optional, and the memory integrity rule (working agreement #6) applies to both passes.
+
+- **Pass 1a — working memory, end to end:** 1.0 → 1.1 → 1.2 → 1.3 → 1.4 → 1.5 → 1.6 → 1.10 → 1.12 → 1.15 (v1: baselines A–D on the 0.2b scenarios).
+- **Pass 1b — depth, each proven by the benchmark:** 1.7 → 1.8 → 1.9 → 1.11 → 1.13 → 1.14. After each task, rerun 1.15 and record its ablation (with vs without the feature). 1.15 is complete only once baseline E (governed) and the adversarial poisoning cases run, after 1.8 and 1.14.
+- 1.4 keeps the full schema (all claim dimensions, bitemporal, evidence, relationships, metric registry) in 1a. 1b tasks build on that schema and never redesign it without an ADR.
 
 ## Phase 2 — Harness core (single-agent runtime)
 
