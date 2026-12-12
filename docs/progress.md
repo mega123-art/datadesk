@@ -32,7 +32,7 @@ Rules:
 ## Task status
 
 Current phase: **1 — Memory + LLM core**
-Next task: **1.5 — Build: LLM provider adapter + structured output contracts**
+Next task: **1.6 — Build: ingestion + atomic claim extraction pipeline**
 
 ## Session log
 
@@ -108,3 +108,10 @@ Next task: **1.5 — Build: LLM provider adapter + structured output contracts**
 - Built: migrations `d2a8f61c4b90` (tenants, append-only guard, audit log) and `e5b3c07a9f21` (memory + metric registry); `docs/memory-schema-checklist.md`; `tests/test_memory_schema.py`. The "to include" items above are all built.
 - Verified: 26/26 tests pass; migrations upgrade, downgrade and re-upgrade cleanly.
 - Next: task 1.5 — read 10.5 §7 L57600–57707 and gateway basics L57245–57363.
+
+### Session 3 (cont.) — 2026-12-13 — Task 1.5 (Model gateway + structured output) ✅
+- Read: 10.5 §3 L57245–57363 (gateway: responsibilities, non-responsibilities, interface), §7 L57600–57707 (structured output, three validation layers). Primer: prompt-only vs tool calling vs constrained output; provider differences.
+- Decided (ADR-0003 update): OpenRouter as optional second provider; server-side refusal fallback; three checks always in our code; sync calls for now.
+- Built: `shared/model_gateway.py` (port), `llm/` (capabilities, strict schema, `StructuredGateway`, Anthropic/OpenRouter/fake adapters, factory), `memory/contracts.py` (claim extraction v1 + meaning check), settings for provider/model/OpenRouter key; `anthropic` and `httpx` added; architecture test extended.
+- Verified: 40 passed, 1 skipped (live test, needs DATADESK_LIVE_LLM=1 and credentials).
+- Next: task 1.6 — read Lesson 6 §3 L4685–4814 and 7.11 Part 4 L16727–16945.

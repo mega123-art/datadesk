@@ -19,6 +19,23 @@ settled before the memory schema can be written.
   adapter (task 1.5), so a cheaper model per task (Sonnet 5.5, Haiku 5.5) is a measured choice made
   later with the benchmark, not now. Credentials: `ant auth login`, or `ANTHROPIC_API_KEY` in `.env`.
 
+### Model gateway (task 1.5)
+- **OpenRouter is the optional second provider**, for comparing models; Claude direct stays the
+  default. Its structured output is requested only for models marked as supporting it, with
+  `provider.require_parameters` so a provider cannot silently ignore the schema. Unknown models
+  get the cautious defaults: schema described in the instructions, no sampling settings.
+- **Server-side refusal fallback on** for Claude Opus 5.5 and Sonnet 5.5
+  (`fallbacks: "default"`); the result records the model that actually answered.
+- **Every reply passes three checks in our code** (syntax, schema, meaning) whatever the
+  provider; failures are sent back up to 3 attempts in total; refusals and truncated replies are
+  not retried.
+- Contracts avoid free-form maps and schema keywords some strict modes reject; finer rules
+  live in the meaning check.
+- The port lives in `datadesk.shared.model_gateway` (pydantic is allowed in `shared` for
+  contracts); adapters live in `datadesk.llm`, which domains may not import.
+- Calls are synchronous for now, like the rest of the code. Revisit when the harness needs
+  parallel model calls (task 2.7).
+
 ### Memory schema (task 1.4)
 - Schemas by owner: `memory` (memory domain), `semantic` (metric registry), `public.tenants` and
   `public.audit_events` (shared).
