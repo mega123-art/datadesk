@@ -31,8 +31,8 @@ Rules:
 
 ## Task status
 
-Current phase: **0 — Project setup**
-Next task: **0.2 — Load Olist CSVs via `datadesk seed olist`**
+Current phase: **1 — Memory + LLM core**
+Next task: **1.0 — Primer: what is agent memory?**
 
 ## Session log
 
@@ -58,3 +58,19 @@ Next task: **0.2 — Load Olist CSVs via `datadesk seed olist`**
 - Verified: 12/12 tests pass; ruff check/format clean; `alembic upgrade head` applied; `vector 1.0.0` enabled; `datadesk --version` → 0.1.0.
 - Environment notes: host ports 5432/5433/5434 are occupied by pre-existing Postgres instances on this machine → DataDesk DB published on **54320** (compose + config default + tests moved together). Docker Desktop must be running for integration tests; they skip gracefully otherwise.
 - Next: task 0.2 — Olist seed command. Read blueprint L9368 and L7721–7727 first.
+
+### Session 2 — 2026-12-12 — Task 0.2 (Olist seed) ✅
+- Read: blueprint L7700–7760 (measure / metric / dimension / grain); L9368 (DuckDB suggestion, superseded by ADR-0001). Taught: join fan-out, idempotency, transactions, keys. Check questions: fan-out answered; the other two were explained instead.
+- Built:
+  - Migrations `8c1f4a2b9d07` (nine `olist` tables, source copied as-is) and `b47d9e1c5a32` (`olist.seed_receipts`).
+  - `src/datadesk/seed.py` — COPY loader, one transaction, SHA-256 receipts; `datadesk seed olist` in `cli.py`.
+  - `tests/test_seed.py` (rolled back, real data untouched); `seed` added to infrastructure modules in the architecture test.
+- Data notes: `review_id` repeats; 2 categories have no translation and 610 products no category; some zip prefixes are absent from geolocation; `customer_id` is per order (use `customer_unique_id` for a person).
+- Verified: 16/16 tests pass; real load succeeded and a rerun was a no-op.
+- Environment: this machine needed `uv` installed; CSVs are in `data/olist/`.
+- Next: task 0.3 — read blueprint L68615–68692.
+
+### Session 2 (cont.) — 2026-12-12 — Task 0.3 (ADR register) ✅
+- Read: blueprint L68615–68692 (what an ADR captures; don't pick technology before a requirement).
+- Built: `docs/adr/README.md` — accepted records, open decisions mapped to roadmap tasks, template.
+- Next: task 1.0 — memory primer; then contrast with blueprint L16239–16467.

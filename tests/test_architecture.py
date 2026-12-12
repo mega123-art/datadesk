@@ -4,7 +4,7 @@
 Rules enforced:
 1. A domain module (memory, semantic, harness, analytics) never imports
    another domain.
-2. A domain never imports infrastructure: no datadesk.db / datadesk.cli,
+2. A domain never imports infrastructure: no datadesk.db / cli / seed,
    and no technology libraries (sqlalchemy, alembic, psycopg, pgvector, typer).
 3. shared imports no domain and no technology — it is the innermost ring.
 
@@ -20,7 +20,7 @@ SRC_ROOT = Path(__file__).resolve().parents[1] / "src" / "datadesk"
 
 DOMAINS = frozenset({"memory", "semantic", "harness", "analytics"})
 TECH_LIBRARIES = frozenset({"sqlalchemy", "alembic", "psycopg", "pgvector", "typer"})
-INFRA_MODULES = frozenset({"db", "cli"})
+INFRA_MODULES = frozenset({"db", "cli", "seed"})
 
 
 def _imported_modules(path: Path) -> set[str]:
