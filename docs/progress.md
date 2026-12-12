@@ -32,7 +32,7 @@ Rules:
 ## Task status
 
 Current phase: **1 — Memory + LLM core**
-Next task: **1.4 — Build: memory schema migrations**
+Next task: **1.5 — Build: LLM provider adapter + structured output contracts**
 
 ## Session log
 
@@ -101,3 +101,10 @@ Next task: **1.4 — Build: memory schema migrations**
 - Tenant column on every memory table, not only on claims (isolation, task 1.14).
 - Rule for closing the old version's recorded period when a new version is added (bitemporal, L3126–3177).
 - A correction needs three rows, not two: close the old row's recorded period, restate the old value with its corrected valid end, add the new value. The blueprint's two-row table (L3157–3160) leaves dates before the change with no current answer.
+
+### Session 3 (cont.) — 2026-12-13 — Task 1.4 (Memory schema) ✅
+- Read (new for this task): 7.11 Part 3 L16467–16727, Part 8 L17494–17566, Part 12 L17961–18067; rest read in 1.3.
+- Decided: ADR-0003 — `rerank-3`, `voyage-4` at 1024 dims, Claude Opus 5.5, schema rules, context-package split, open items assigned to their tasks.
+- Built: migrations `d2a8f61c4b90` (tenants, append-only guard, audit log) and `e5b3c07a9f21` (memory + metric registry); `docs/memory-schema-checklist.md`; `tests/test_memory_schema.py`. The "to include" items above are all built.
+- Verified: 26/26 tests pass; migrations upgrade, downgrade and re-upgrade cleanly.
+- Next: task 1.5 — read 10.5 §7 L57600–57707 and gateway basics L57245–57363.
