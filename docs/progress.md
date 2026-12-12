@@ -32,7 +32,7 @@ Rules:
 ## Task status
 
 Current phase: **1 — Memory + LLM core**
-Next task: **1.0 — Primer: what is agent memory?**
+Next task: **1.4 — Build: memory schema migrations**
 
 ## Session log
 
@@ -74,3 +74,30 @@ Next task: **1.0 — Primer: what is agent memory?**
 - Read: blueprint L68615–68692 (what an ADR captures; don't pick technology before a requirement).
 - Built: `docs/adr/README.md` — accepted records, open decisions mapped to roadmap tasks, template.
 - Next: task 1.0 — memory primer; then contrast with blueprint L16239–16467.
+
+### Session 2 (cont.) — 2026-12-12 — Task 1.0 (Memory primer) ✅
+- Read: blueprint L16239–16467 (memory is not chat history; five categories; memory is not execution authority).
+- Taught: why models are stateless, strategies and real systems, the memory cycle, failure modes, evaluation.
+- Next: task 1.1 — read blueprint L1085–1479.
+
+### Session 2 (cont.) — 2026-12-12 — Task 1.1 (Context engineering) ✅
+- Read: blueprint L1085–1479 (memory vs context, assembly steps, just-in-time context, hybrid approach C, design principles).
+- Next: task 1.2 — retrieval primer, then blueprint L1512–1869.
+
+### Session 3 — 2026-12-13 — Task 1.2 (Retrieval) — ✅
+- Read: blueprint L1512–1869 (four search methods, RRF, reranking, evaluation). Worked example taught step by step.
+- Decided: ADR-0002 — Postgres 17 + `pg_textsearch` (BM25), Voyage for embeddings and reranking.
+- Built: `docker/db/Dockerfile`, compose change, migration `c93a6f0e2d18`, BM25 test. Database recreated and Olist reseeded.
+- Verified: 17/17 tests pass.
+- Next: task 1.3 in parts, starting with L1874–2628.
+
+### Session 3 (cont.) — 2026-12-13 — Task 1.3 (Persistent memory architecture) ✅
+- Read in four parts: L1874–2628 (memory model), L2628–3061 (six components), L3062–3313 (bitemporal, conflicts, trust, metric registry), L3313–3719 (memory types, ingestion, consolidation, event sourcing, retrieval targets, entities, warehouse boundary, security, build order, evaluation, open decisions); 10.1 §4.7 L48790–48815.
+- Found: status values mixed across fields (fixed by three status fields); two-row correction table leaves earlier dates unanswered (three rows needed); 10.1 puts context preparation in the memory domain, Lesson 2 in the agent runtime (decide at 1.12).
+- Next: task 1.4 — embeddings primer, metric/grain note, then a field-by-field checklist from every referenced range before writing migrations.
+
+#### To include when building task 1.4 (found while reading 1.3)
+- Review status as its own column, next to epistemic and lifecycle status (7.13 §7, L20558–20659).
+- Tenant column on every memory table, not only on claims (isolation, task 1.14).
+- Rule for closing the old version's recorded period when a new version is added (bitemporal, L3126–3177).
+- A correction needs three rows, not two: close the old row's recorded period, restate the old value with its corrected valid end, add the new value. The blueprint's two-row table (L3157–3160) leaves dates before the change with no current answer.

@@ -43,6 +43,24 @@ def test_vector_extension_enabled(engine: Engine) -> None:
     assert version
 
 
+def test_bm25_ranks_the_rarer_word_higher(engine: Engine) -> None:
+    with engine.connect() as conn:  # never committed, so nothing is left behind
+        conn.execute(text("CREATE TEMP TABLE notes (body text)"))
+        conn.execute(
+            text(
+                "INSERT INTO notes VALUES ('october revenue'), ('october offices'), "
+                "('october policy')"
+            )
+        )
+        conn.execute(
+            text("CREATE INDEX notes_bm25 ON notes USING bm25 (body) WITH (text_config='english')")
+        )
+        best = conn.execute(
+            text("SELECT body FROM notes ORDER BY body <@> 'october revenue' LIMIT 1")
+        ).scalar_one()
+    assert best == "october revenue"
+
+
 def test_schema_matches_migration_head(engine: Engine) -> None:
     cfg = Config()
     cfg.set_main_option("script_location", str(REPO_ROOT / "migrations"))

@@ -1,6 +1,8 @@
 services:
   db:
-    image: pgvector/pgvector:pg16
+    build: ./docker/db
+    image: datadesk-db:pg17
+    command: ["postgres", "-c", "shared_preload_libraries=pg_textsearch"]
     container_name: datadesk-db
     environment:
       POSTGRES_USER: datadesk

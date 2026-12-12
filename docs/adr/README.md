@@ -7,6 +7,7 @@ A short note for each long-lived decision, so it isn't argued again from scratch
 | ADR | Decision | Date |
 |---|---|---|
 | [0001](0001-phase-order-and-stack.md) | Memory-first phase order, Postgres + pgvector, modular monolith, teaching protocol | 2026-12-08 |
+| [0002](0002-search-stack-and-models.md) | Postgres 17, `pg_textsearch` BM25, Voyage models | 2026-12-13 |
 
 ## Still to decide
 
