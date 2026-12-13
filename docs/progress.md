@@ -24,7 +24,7 @@ Rules:
 
 ## Kickoff prompt (paste into a new session)
 
-> Read docs/progress.md and docs/roadmap.md in /Users/parthagrawal99/Desktop/datadesk.
+> Read docs/progress.md and docs/roadmap.md in /home/parth/datadesk.
 > Continue with the next unchecked task. Follow the working agreement in the roadmap:
 > read the referenced blueprint lines first, explain, then code line-by-line with tests.
 > No script dumps. Update the roadmap checkbox and progress log when done.
