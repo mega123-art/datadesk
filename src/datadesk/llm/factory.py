@@ -1,11 +1,13 @@
-"""Build the configured structured model from settings (composition)."""
+"""Build the configured models from settings (composition)."""
 
 from datadesk.config import Settings
 from datadesk.llm.adapters.anthropic import AnthropicProvider
 from datadesk.llm.adapters.openrouter import OpenRouterProvider
+from datadesk.llm.adapters.voyage import VoyageEmbedder, VoyageHTTP, VoyageReranker
 from datadesk.llm.capabilities import model_spec
 from datadesk.llm.structured import StructuredGateway
 from datadesk.shared.model_gateway import ModelCapabilityError, ModelProvider
+from datadesk.shared.retrieval_models import RetrievalModelError
 
 
 def build_structured_model(settings: Settings) -> StructuredGateway:
@@ -17,3 +19,13 @@ def build_structured_model(settings: Settings) -> StructuredGateway:
             raise ModelCapabilityError("OPENROUTER_API_KEY is not set")
         provider = OpenRouterProvider(settings.openrouter_api_key.get_secret_value())
     return StructuredGateway(provider, model_spec(settings.model_provider, settings.model_name))
+
+
+def build_retrieval_models(settings: Settings) -> tuple[VoyageEmbedder, VoyageReranker]:
+    if settings.voyage_api_key is None:
+        raise RetrievalModelError("DATADESK_VOYAGE_API_KEY is not set")
+    http = VoyageHTTP(settings.voyage_api_key.get_secret_value(), settings.voyage_base_url)
+    return (
+        VoyageEmbedder(http, settings.embedding_model, settings.embedding_dimensions),
+        VoyageReranker(http, settings.rerank_model),
+    )

@@ -30,6 +30,14 @@ class Settings(BaseSettings):
         validation_alias=AliasChoices("DATADESK_OPENROUTER_API_KEY", "OPENROUTER_API_KEY"),
     )
 
+    # Embeddings and reranking (ADR-0002, ADR-0003). MongoDB Atlas keys use ai.mongodb.com,
+    # Voyage keys api.voyageai.com. Changing the embedding size needs a migration.
+    voyage_api_key: SecretStr | None = None
+    voyage_base_url: str = "https://ai.mongodb.com/v1"
+    embedding_model: str = "voyage-4"
+    embedding_dimensions: int = 1024
+    rerank_model: str = "rerank-3"
+
 
 def get_settings() -> Settings:
     return Settings()

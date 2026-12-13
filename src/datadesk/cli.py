@@ -17,11 +17,14 @@ from sqlalchemy.exc import SQLAlchemyError
 from datadesk import __version__
 from datadesk.config import get_settings
 from datadesk.db import create_db_engine
-from datadesk.llm.factory import build_structured_model
+from datadesk.llm.factory import build_retrieval_models, build_structured_model
+from datadesk.memory.indexing import IndexingError, index_tenant
 from datadesk.memory.ingestion import IngestionError, SourceInput, ingest
+from datadesk.persistence.index_store import PostgresIndexStore
 from datadesk.persistence.memory_store import PostgresMemoryStore, create_tenant
 from datadesk.seed import SeedError, load_olist
 from datadesk.shared.model_gateway import ModelError
+from datadesk.shared.retrieval_models import RetrievalModelError
 
 app = typer.Typer(
     help="DataDesk — governed AI data analyst.",
@@ -130,6 +133,24 @@ def memory_ingest(
     if outcome.status == "failed":
         typer.echo(f"error: {outcome.error}", err=True)
         raise typer.Exit(code=1)
+
+
+@memory_app.command("index")
+def memory_index(tenant: Annotated[str, typer.Option(help="Tenant slug.")]) -> None:
+    """Build search projections for everything not yet indexed (task 1.10).
+    Safe to rerun. Sends the text of claims, definitions and sources to the
+    embedding provider."""
+    try:
+        embedder, _ = build_retrieval_models(get_settings())
+        report = index_tenant(tenant, PostgresIndexStore(create_db_engine()), embedder)
+    except (IndexingError, RetrievalModelError, SQLAlchemyError) as error:
+        typer.echo(f"Indexing failed: {error}", err=True)
+        raise typer.Exit(code=1) from error
+    typer.echo(
+        f"indexed {report.claim_versions} claim versions, {report.metric_versions} metric "
+        f"versions, {report.sources} sources ({report.chunks} chunks); "
+        f"{report.tokens} embedding tokens"
+    )
 
 
 def _version_callback(value: bool) -> None:

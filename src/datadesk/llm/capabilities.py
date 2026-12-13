@@ -27,6 +27,13 @@ KNOWN_MODELS = {
         native_json_schema=True,
         accepts_temperature=False,
     ),
+    # The cheap default for development through OpenRouter (ADR-0003 update, task 1.10).
+    ("openrouter", "anthropic/claude-haiku-5.5"): ModelSpec(
+        "openrouter",
+        "anthropic/claude-haiku-5.5",
+        native_json_schema=True,
+        accepts_temperature=False,
+    ),
 }
 
 

@@ -139,7 +139,8 @@ def test_definition_message_becomes_candidate_claims(conn: Connection) -> None:
             "SELECT v.statement, v.lifecycle_status, v.review_status, v.epistemic_status, "
             "v.authority_kind, lower(v.valid_period) AS valid_from, upper_inf(v.valid_period) "
             "AS open_ended, c.subject_entity_id FROM memory.memory_claim_versions v "
-            "JOIN memory.memory_claims c ON c.id = v.claim_id ORDER BY v.statement"
+            "JOIN memory.memory_claims c ON c.id = v.claim_id WHERE v.tenant_id = (SELECT id FROM tenants WHERE slug = 'acme') "
+            "ORDER BY v.statement"
         )
     ).all()
     assert {(r.lifecycle_status, r.review_status) for r in rows} == {("candidate", "pending")}
@@ -150,18 +151,27 @@ def test_definition_message_becomes_candidate_claims(conn: Connection) -> None:
 
     # Each claim cites the exact characters of the source it came from.
     evidence = conn.execute(
-        text("SELECT locator, excerpt FROM memory.claim_evidence ORDER BY locator")
+        text(
+            "SELECT locator, excerpt FROM memory.claim_evidence WHERE tenant_id = (SELECT id FROM tenants WHERE slug = 'acme') "
+            "ORDER BY locator"
+        )
     ).all()
     for locator, excerpt in evidence:
         start, end = (int(n) for n in locator.removeprefix("chars:").split("-"))
         assert MESSAGE[start:end] == excerpt
 
     run = conn.execute(
-        text("SELECT status, extractor_model, output FROM memory.ingestion_runs")
+        text(
+            "SELECT status, extractor_model, output FROM memory.ingestion_runs "
+            "WHERE tenant_id = (SELECT id FROM tenants WHERE slug = 'acme')"
+        )
     ).one()
     assert run.status == "succeeded" and run.extractor_model == "claude-opus-5-5"
     assert run.output["claims"][0]["ambiguities"]
-    stored = _scalar(conn, "SELECT content FROM memory.source_contents")
+    stored = _scalar(
+        conn,
+        "SELECT content FROM memory.source_contents WHERE tenant_id = (SELECT id FROM tenants WHERE slug = 'acme')",
+    )
     assert stored == MESSAGE
 
 
@@ -170,8 +180,20 @@ def test_same_source_is_processed_once(conn: Connection) -> None:
     again, provider = _run(conn, [])
     assert again.status == "already_done" and again.run_id == first.run_id
     assert provider.calls == []  # no model call, no cost
-    assert _scalar(conn, "SELECT count(*) FROM memory.memory_claim_versions") == 2
-    assert _scalar(conn, "SELECT count(*) FROM memory.source_records") == 1
+    assert (
+        _scalar(
+            conn,
+            "SELECT count(*) FROM memory.memory_claim_versions WHERE tenant_id = (SELECT id FROM tenants WHERE slug = 'acme')",
+        )
+        == 2
+    )
+    assert (
+        _scalar(
+            conn,
+            "SELECT count(*) FROM memory.source_records WHERE tenant_id = (SELECT id FROM tenants WHERE slug = 'acme')",
+        )
+        == 1
+    )
 
 
 def test_chatter_is_not_remembered(conn: Connection) -> None:
@@ -179,20 +201,42 @@ def test_chatter_is_not_remembered(conn: Connection) -> None:
         conn, [_classification("ordinary_conversation", usefulness="low")], content="Thanks!"
     )
     assert outcome.status == "skipped" and len(provider.calls) == 1  # no extraction call
-    assert _scalar(conn, "SELECT count(*) FROM memory.memory_claims") == 0
-    assert _scalar(conn, "SELECT status FROM memory.ingestion_runs") == "succeeded"
+    assert (
+        _scalar(
+            conn,
+            "SELECT count(*) FROM memory.memory_claims WHERE tenant_id = (SELECT id FROM tenants WHERE slug = 'acme')",
+        )
+        == 0
+    )
+    assert (
+        _scalar(
+            conn,
+            "SELECT status FROM memory.ingestion_runs WHERE tenant_id = (SELECT id FROM tenants WHERE slug = 'acme')",
+        )
+        == "succeeded"
+    )
 
 
 def test_failed_run_is_recorded_and_retried(conn: Connection) -> None:
     invented_date = EXTRACTION.replace("Starting October 1", "From the first of October")
     failed, _ = _run(conn, [_classification("business_rule")] + [invented_date] * 3)
     assert failed.status == "failed" and "date_evidence" in (failed.error or "")
-    run = conn.execute(text("SELECT status, error FROM memory.ingestion_runs")).one()
+    run = conn.execute(
+        text(
+            "SELECT status, error FROM memory.ingestion_runs WHERE tenant_id = (SELECT id FROM tenants WHERE slug = 'acme')"
+        )
+    ).one()
     assert run.status == "failed" and "date_evidence" in run.error
 
     retried, _ = _run(conn, [_classification("business_rule"), EXTRACTION])
     assert retried.status == "extracted" and retried.run_id == failed.run_id
-    assert _scalar(conn, "SELECT count(*) FROM memory.ingestion_runs") == 1
+    assert (
+        _scalar(
+            conn,
+            "SELECT count(*) FROM memory.ingestion_runs WHERE tenant_id = (SELECT id FROM tenants WHERE slug = 'acme')",
+        )
+        == 1
+    )
 
 
 def test_only_approved_aliases_resolve_entities(conn: Connection) -> None:
@@ -212,17 +256,27 @@ def test_only_approved_aliases_resolve_entities(conn: Connection) -> None:
         {"t": tenant, "e": entity},
     )
     _run(conn, [_classification("business_rule"), EXTRACTION])
-    subjects = conn.execute(text("SELECT DISTINCT subject_entity_id FROM memory.memory_claims"))
+    subjects = conn.execute(
+        text(
+            "SELECT DISTINCT subject_entity_id FROM memory.memory_claims WHERE tenant_id = (SELECT id FROM tenants WHERE slug = 'acme')"
+        )
+    )
     assert [row[0] for row in subjects] == [entity]
     pending = _scalar(
-        conn, "SELECT count(*) FROM memory.entity_aliases WHERE review_status = 'pending'"
+        conn,
+        "SELECT count(*) FROM memory.entity_aliases WHERE review_status = 'pending' "
+        "AND tenant_id = (SELECT id FROM tenants WHERE slug = 'acme')",
     )
     assert pending == 0  # the mention matched an existing alias, nothing new to review
 
 
 def test_sensitive_sources_raise_claim_sensitivity(conn: Connection) -> None:
     _run(conn, [_classification("business_rule", sensitive=True), EXTRACTION])
-    levels = conn.execute(text("SELECT DISTINCT sensitivity FROM memory.memory_claims"))
+    levels = conn.execute(
+        text(
+            "SELECT DISTINCT sensitivity FROM memory.memory_claims WHERE tenant_id = (SELECT id FROM tenants WHERE slug = 'acme')"
+        )
+    )
     assert [row[0] for row in levels] == ["confidential"]
 
 

@@ -54,3 +54,4 @@ Migrations: `d2a8f61c4b90` (foundations) and `e5b3c07a9f21` (memory and registry
 | Transactional outbox, projection freshness (L17552–17562) | 1.9 |
 | Deletion workflow, five steps (L2408–2418) | 1.8, 1.14 |
 | Retrieval returning provenance, freshness, conflicts (L2522–2533) | 1.10 |
+| Source chunks and retrieval traces (7.12 §3.1, §14; migration `a7d4e2b91c08`) | 1.10 |

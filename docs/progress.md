@@ -121,3 +121,23 @@ Next task: **1.10 — Build: hybrid retrieval engine** (pass 1a order: 1.6 → 1
 - Built: migration `f1c6a92d3e57` (`memory.source_contents`); `memory/contracts.py` v2 (classification + extraction with date evidence, confidence, ambiguities); `memory/prompts.py`; `memory/ingestion.py` (pipeline, admission policy, normalisation); `persistence/memory_store.py` (Postgres port); CLI `datadesk tenant create`, `datadesk memory ingest`.
 - Verified: 50 passed, 1 skipped (live). Database container had stopped; restarted with `docker compose up -d`.
 - Next: task 1.10 — read 7.12 L18202–19626 (in parts).
+
+### Session 4 — 2026-12-14 — Task 1.10 (Hybrid retrieval engine) — in progress, session A of 2 done
+- Read: 7.12 L18202–19626 in four parts (pipeline; query understanding and decomposition; four search methods; RRF; hard filters vs ranking signals; recency ≠ authority; bitemporal queries and edge cases; multi-hop bounds and paths; reranking and evidence-aware groups; context package, budgets, summaries; poisoning and the secure path; caching keys and invalidation; retrieval metrics and the business checks; failure catalogue and traces; components, output contract, the 11-step lifecycle). The 5 checkpoint questions are not in the file.
+- Found: claims with no dates are stored as "always valid" (label them, don't filter); `approved_by` is free text (authority check is 1.8 / 1.14); a source's sensitivity can be raised after its claims copied it (recheck evidence on the source); filtering must be inside each search, not after; rejection counts would reveal hidden records (trace only).
+- Decided (ADR-0003, Retrieval section): source chunks searchable; one-call interpreter; content-free trace table; Voyage via MongoDB Atlas endpoint; development LLM is OpenRouter `anthropic/claude-haiku-5.5`; keys in `.env` (gitignored).
+- Built (session A):
+  - `memory/retrieval_contracts.py` — interpretation contract + meaning check, `AccessScope` (no default access), `RetrievalRequest`, `RetrievedItem`, `RetrievalResult`.
+  - `shared/retrieval_models.py` (port), `llm/adapters/voyage.py` (embedder + reranker), `llm/adapters/fake_retrieval.py`, settings + `build_retrieval_models`; OpenRouter Haiku in the capability list.
+  - Migration `a7d4e2b91c08`: chunk columns on `search_projections`, `memory.retrieval_traces`.
+  - `memory/indexing.py` (chunking, text recipes, idempotent loop), `persistence/index_store.py`, CLI `datadesk memory index`.
+  - `tests/conftest.py` now holds the shared rolled-back `conn` fixture.
+- Verified: 86 passed, 2 skipped (live tests; both pass when enabled). Real run: tenant `demo` created, one message ingested (Haiku via OpenRouter), indexed with Voyage; rerun indexed nothing.
+- Built (session B, steps 5–6):
+  - `memory/retrieval.py` — `RetrievalStore` port and `Candidate`; engine: `fuse` (RRF k=60), `group_for` (status → group), `build_request` (code, not model), `retrieve` (search, fuse, rerank inside groups, evidence recheck, labels, coverage gaps, trace on success and failure), `interpret` + `ask` (question → result).
+  - `persistence/retrieval_store.py` — hard filters written once; lexical (BM25) and semantic (exact cosine) score only a MATERIALIZED set of allowed projections; structured search from the main tables; evidence recheck; unindexed count; rejection counts; entity resolution (approved aliases only); trace writer.
+  - `memory/prompts.py` — `interpret-v1`. ADR-0003: filters-before-scoring, shared BM25 statistics limit (1.14), tenant-wide registry.
+  - Test isolation: ingestion tests now scope their queries to their own tenant (they had assumed an empty database).
+- Verified: 112 passed, 2 skipped. Removing the scope filter makes the two leak tests fail (checked, then restored).
+- Stopped at: step 7 — CLI `datadesk memory search` (prints groups, labels, gaps; access flags required), one opt-in live test (Haiku + Voyage), the §13.3 cases still missing as tests (paraphrase lookup, prompt injection inside a source treated as content), then tick 1.10, ADR/README touch-ups, commit.
+- Next: finish task 1.10 (step 7), then task 1.12.

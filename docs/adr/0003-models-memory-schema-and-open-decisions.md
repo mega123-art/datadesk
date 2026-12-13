@@ -49,6 +49,45 @@ settled before the memory schema can be written.
 - Dates must quote the source words they come from; extraction never returns `confirmed`.
 - Runs synchronously from the CLI for now; asynchronous workers and the outbox are task 1.9.
 
+### Retrieval (task 1.10, 7.12)
+- **Providers.** Voyage models are reached through MongoDB Atlas (`ai.mongodb.com/v1`): an
+  Atlas key works only there, a Voyage key only at `api.voyageai.com`, so the base URL is a
+  setting. Development runs the language model through OpenRouter on
+  `anthropic/claude-haiku-5.5` (the cheapest Claude with structured output); the model per
+  task stays a benchmark decision (task 1.15). A claude.ai subscription does not cover API
+  calls.
+- **Raw source text is searchable, as chunks** (7.12 §3.1, §4). Schema change, recorded here
+  as the roadmap requires: `search_projections` gains `chunk_index`, `chunk_start`,
+  `chunk_end` (sources only, immutable) and its one-current index includes the chunk.
+  Chunks are about 400 tokens with 50 overlap (ADR-0002). Only sources whose
+  `retention_state` is `retained` are searched; a purge must also delete their chunk
+  projections, because `searchable_text` is a copy of the content (tasks 1.8, 1.14).
+- **Query understanding is one structured model call** (intent, entity names, period with
+  quoted evidence, sub-queries ≤ 5, ambiguities). Names become ids in code (exact match now,
+  task 1.7 later); an unclear period is asked back, never guessed.
+- **Hard filters live inside each search's `WHERE`**, read from the claim, metric and source
+  rows, never from the projection copy: tenant, scope, sensitivity, lifecycle (deleted and
+  rejected never returned), both clocks, retention. Evidence links are rechecked against the
+  cited source's current scope and sensitivity; the stricter wins. Until task 1.14 the caller
+  states the access scope; there is no default.
+- **Filters before scoring, by construction.** Lexical and semantic search collect the
+  allowed projections in a `MATERIALIZED` CTE and score only those, so the planner cannot
+  take an index's top results and filter afterwards. Known limit: BM25 word statistics
+  (how rare a word is) come from the whole index, all tenants together, so one tenant's text
+  slightly shifts another's ranking, never what it can see. Per-tenant statistics would need
+  per-tenant indexes: task 1.14 decides.
+- **The metric registry is tenant-wide**: its versions are returned only to an asker with the
+  tenant-wide scope.
+- **Fusion and grouping.** RRF with k = 60, 50 results per search, 30 reranked (ADR-0002).
+  Groups (governed, discussion, history or conflict, source text) come from status fields;
+  the reranker orders items within a group and never moves one between groups. A claim with
+  no stated dates is labelled so, not presented as valid on the date asked about.
+- **Traces** go to `memory.retrieval_traces`: settings, counts, rejection reasons, selected
+  ids and reasons, the question's hash; no content. Rejection counts appear only there, never
+  in the asker's result, because they reveal that hidden records exist.
+- **No retrieval cache yet** (7.12 §12): no measured need. Freshness is reported instead (the
+  number of eligible versions with no projection); outbox-driven indexing is task 1.9.
+
 ### Memory schema (task 1.4)
 - Schemas by owner: `memory` (memory domain), `semantic` (metric registry), `public.tenants` and
   `public.audit_events` (shared).

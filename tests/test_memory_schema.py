@@ -4,29 +4,11 @@ Each test runs inside a transaction that is rolled back. Expected failures run
 inside a savepoint (`begin_nested`), so the test can continue afterwards.
 """
 
-from collections.abc import Iterator
-
 import pytest
 from sqlalchemy import Connection, text
-from sqlalchemy.exc import DBAPIError, IntegrityError, OperationalError
-
-from datadesk.db import create_db_engine
+from sqlalchemy.exc import DBAPIError, IntegrityError
 
 HASH = "a" * 64
-
-
-@pytest.fixture
-def conn() -> Iterator[Connection]:
-    engine = create_db_engine()
-    try:
-        connection = engine.connect()
-    except OperationalError:
-        pytest.skip("Postgres unreachable — start it with `docker compose up -d`")
-    transaction = connection.begin()
-    yield connection
-    transaction.rollback()
-    connection.close()
-    engine.dispose()
 
 
 def _one(conn: Connection, sql: str, **params: object) -> object:
@@ -257,18 +239,22 @@ def test_search_projection_rules(conn: Connection) -> None:
     source = _source(conn, tenant)
     insert = (
         "INSERT INTO memory.search_projections (tenant_id, claim_version_id, source_record_id, "
-        "representation_version, searchable_text, embedding, embedding_model) "
-        "VALUES (:t, :v, :s, 'claim-text-v1', :text, CAST(:e AS vector), :model)"
+        "representation_version, searchable_text, embedding, embedding_model, chunk_index, "
+        "chunk_start, chunk_end) "
+        "VALUES (:t, :v, :s, 'claim-text-v1', :text, CAST(:e AS vector), :model, :i, :a, :b)"
     )
+    no_chunk = {"i": None, "a": None, "b": None}
     with pytest.raises(IntegrityError, match="check"), conn.begin_nested():
         conn.execute(  # two targets at once
             text(insert),
-            {"t": tenant, "v": version, "s": source, "text": "x", "e": None, "model": None},
+            {"t": tenant, "v": version, "s": source, "text": "x", "e": None, "model": None}
+            | no_chunk,
         )
     with pytest.raises(DBAPIError, match="1024"), conn.begin_nested():
         conn.execute(
             text(insert),
-            {"t": tenant, "v": version, "s": None, "text": "x", "e": "[1,2,3]", "model": "m"},
+            {"t": tenant, "v": version, "s": None, "text": "x", "e": "[1,2,3]", "model": "m"}
+            | no_chunk,
         )
     for target, words in ((version, "enterprise renewal window"), (source, "office policy")):
         is_claim = target == version
@@ -281,6 +267,10 @@ def test_search_projection_rules(conn: Connection) -> None:
                 "text": words,
                 "e": "[" + ",".join(["0.1"] * 1024) + "]",
                 "model": "voyage-4",
+                # A source is searched as chunks (task 1.10): this one is chunk 0.
+                "i": None if is_claim else 0,
+                "a": None if is_claim else 0,
+                "b": None if is_claim else len(words),
             },
         )
     best = _one(
