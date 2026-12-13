@@ -32,7 +32,7 @@ Rules:
 ## Task status
 
 Current phase: **1 — Memory + LLM core**
-Next task: **1.10 — Build: hybrid retrieval engine** (pass 1a order: 1.6 → 1.10 → 1.12 → 1.15a → 1.15)
+Next task: **1.12 — Build: context assembly** (pass 1a order: 1.6 → 1.10 → 1.12 → 1.15a → 1.15)
 
 ## Session log
 
@@ -141,3 +141,20 @@ Next task: **1.10 — Build: hybrid retrieval engine** (pass 1a order: 1.6 → 1
 - Verified: 112 passed, 2 skipped. Removing the scope filter makes the two leak tests fail (checked, then restored).
 - Stopped at: step 7 — CLI `datadesk memory search` (prints groups, labels, gaps; access flags required), one opt-in live test (Haiku + Voyage), the §13.3 cases still missing as tests (paraphrase lookup, prompt injection inside a source treated as content), then tick 1.10, ADR/README touch-ups, commit.
 - Next: finish task 1.10 (step 7), then task 1.12.
+
+### Session 5 — 2026-12-14 — Task 1.10 (Hybrid retrieval engine), step 7 ✅
+- Read: 7.12 §13 L19323–19389 again (metrics; business checks; the ten §13.3 cases).
+- Built:
+  - `AccessScope.parse` (`tenant`, `type:id`; same spelling as the store; schema rule still enforced).
+  - CLI `datadesk memory search QUESTION --tenant T --scope S [--scope …] [--max-sensitivity] [--actor]`: no scope, no run (exit 2). `render_result` prints group headings, every status label, "dates not stated", approver "(not yet verified)", withheld evidence, gaps, ask-backs, unindexed count, trace id.
+  - `tests/test_retrieval_cases.py`: map of the ten §13.3 cases to their tests; new: paraphrase (a decoy shares the literal words; meaning must rank the right record above it), conflicting definitions end to end, similar entity names, prompt injection in a source (returned word for word as `source_text`, no status, nothing changed); opt-in live paraphrase test (needs `DATADESK_LIVE_LLM=1` and `DATADESK_LIVE_RETRIEVAL=1`).
+  - CLI tests: access refused, bad scope, rendering, an offline end-to-end run against the rolled-back world.
+  - ADR-0003 Retrieval: search command, order-of-checks gap, provider rate limits. ADR register: retries under 2.6.
+- Found:
+  - The first paraphrase test passed even with the meaning step removed: vector search always returns its nearest records, so "found" proves nothing. Rewritten to compare ranks against a decoy; it now fails when meaning is removed. The conflict and injection tests were also broken on purpose to check they fail.
+  - The interpreter model is called before the tenant is checked (a mistyped tenant costs one model call). Fix at 1.14: resolve the asker first.
+  - Voyage without a payment method allows 3 requests per minute; the live paraphrase test needs about five, so it failed with HTTP 429 (not a code fault). Add a payment method in the MongoDB/Voyage billing page (free tokens still apply), then rerun it.
+- Verified: 130 passed, 3 skipped (live tests). ruff clean on src and tests (the 7 findings in alembic-generated migrations were already there).
+- Also committed: the "no dataset names in code" rule (roadmap Phase 3 section + architecture test), written earlier and left uncommitted.
+- Real run (Haiku via OpenRouter + Voyage, tenant `demo`): `datadesk memory search "How do we work out the money we keep after customers return items?" --tenant demo --scope tenant`. The first run returned only 2 of 3 claims: the model guessed knowledge types {definition, business_rule, procedure} and the store used them as a **hard filter**, hiding the approval (an `event`) and the BRL `fact`. 7.12 §5.1 does not list knowledge type as a hard filter, so it is now a hint only (kept in request and trace; ranking use tuned in 1.15); `RETRIEVAL_VERSION` → `retrieval-v2`; regression test `test_a_guessed_knowledge_type_never_hides_the_approval` (failed before the fix). Rerun: all 3 claims plus the source chunk, the definition first, everything labelled discussion (the demo claims are still candidates), two ask-backs, gaps reported.
+- Next: task 1.12 — context assembly. Read 7.11 Part 5 L16945–17235 and 7.12 §9–10 L18941–19173; token-economics primer first.

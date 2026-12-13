@@ -9,9 +9,10 @@ Three shapes, one per stage boundary:
   validity, group and the reasons it was found, so nothing can pass for approved.
 """
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import date, datetime
-from typing import Literal
+from typing import Literal, get_args
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict
@@ -108,6 +109,20 @@ class AccessScope:
         """Every level up to and including the maximum."""
         return SENSITIVITY_ORDER[: SENSITIVITY_ORDER.index(self.max_sensitivity) + 1]
 
+    @classmethod
+    def parse(cls, scopes: Sequence[str], max_sensitivity: str = "ordinary") -> "AccessScope":
+        """From text, e.g. ["tenant", "workspace:finance"]: the same `type:id` spelling
+        the store uses. Raises ValueError for an unknown type or level."""
+        parsed: set[tuple[ScopeType, str | None]] = set()
+        for written in scopes:
+            scope_type, _, scope_id = written.strip().partition(":")
+            if scope_type not in get_args(ScopeType):
+                raise ValueError(f"unknown scope type {scope_type!r} in {written!r}")
+            parsed.add((scope_type, scope_id.strip() or None))  # type: ignore[arg-type]
+        if max_sensitivity not in SENSITIVITY_ORDER:
+            raise ValueError(f"unknown sensitivity {max_sensitivity!r}")
+        return cls(frozenset(parsed), max_sensitivity)  # type: ignore[arg-type]
+
 
 Eligibility = Literal["include_candidates", "governed_only"]
 
@@ -119,7 +134,9 @@ class RetrievalRequest:
     access: AccessScope
     searches: tuple[str, ...]  # one text per lexical / semantic search
     entity_ids: tuple[UUID, ...] = ()  # resolved canonical entities, for structured search
-    knowledge_types: tuple[str, ...] = ()  # empty means any
+    # A hint from the interpreter, kept in the trace. Not a filter (§5.1 does not list it):
+    # a wrong guess would hide evidence. Its use as a ranking signal is tuned in 1.15.
+    knowledge_types: tuple[str, ...] = ()
     valid_from: date | None = None  # hard filter: overlaps [valid_from, valid_to)
     valid_to: date | None = None
     known_at: datetime | None = None  # None means now (current corrected history)

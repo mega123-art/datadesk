@@ -76,3 +76,22 @@ def test_domain_packages_exist() -> None:
 def test_dependency_direction() -> None:
     problems = _violations()
     assert not problems, "Dependency rule violations:\n" + "\n".join(problems)
+
+
+# Phase 3 rule (roadmap): dataset knowledge lives in data, never in code or prompts.
+DATASET_NAMES = ("olist",)
+DATASET_LOADERS = frozenset({"seed.py", "cli.py"})  # loading a dataset is allowed to name it
+
+
+def test_no_dataset_names_in_code() -> None:
+    problems = []
+    for path in sorted(SRC_ROOT.rglob("*.py")):
+        if path.name in DATASET_LOADERS and path.parent == SRC_ROOT:
+            continue
+        source = path.read_text().lower()
+        problems += [
+            f"{path.relative_to(SRC_ROOT)}: mentions {name!r}"
+            for name in DATASET_NAMES
+            if name in source
+        ]
+    assert not problems, "Dataset names in code (put them in data instead):\n" + "\n".join(problems)

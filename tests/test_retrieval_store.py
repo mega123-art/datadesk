@@ -45,17 +45,19 @@ def _claim(
     review: str = "approved",
     valid: str = "[2026-07-01,2026-10-01)",
     recorded: str = "[2026-07-03,)",
+    kind: str = "definition",
 ) -> UUID:
     claim = _one(
         conn,
         "INSERT INTO memory.memory_claims (tenant_id, knowledge_type, subject_entity_id, "
-        "predicate, scope_type, scope_id, sensitivity, created_by) VALUES (:t, 'definition', "
+        "predicate, scope_type, scope_id, sensitivity, created_by) VALUES (:t, :kind, "
         ":e, 'definition', :st, :sid, :sens, 'test') RETURNING id",
         t=tenant,
         e=entity,
         st=scope[0],
         sid=scope[1],
         sens=sensitivity,
+        kind=kind,
     )
     return _one(  # type: ignore[return-value]
         conn,

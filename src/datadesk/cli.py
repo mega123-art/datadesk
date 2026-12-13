@@ -20,8 +20,16 @@ from datadesk.db import create_db_engine
 from datadesk.llm.factory import build_retrieval_models, build_structured_model
 from datadesk.memory.indexing import IndexingError, index_tenant
 from datadesk.memory.ingestion import IngestionError, SourceInput, ingest
+from datadesk.memory.retrieval import GROUP_ORDER, RetrievalError, ask
+from datadesk.memory.retrieval_contracts import (
+    AccessScope,
+    Group,
+    RetrievalResult,
+    RetrievedItem,
+)
 from datadesk.persistence.index_store import PostgresIndexStore
 from datadesk.persistence.memory_store import PostgresMemoryStore, create_tenant
+from datadesk.persistence.retrieval_store import PostgresRetrievalStore
 from datadesk.seed import SeedError, load_olist
 from datadesk.shared.model_gateway import ModelError
 from datadesk.shared.retrieval_models import RetrievalModelError
@@ -151,6 +159,109 @@ def memory_index(tenant: Annotated[str, typer.Option(help="Tenant slug.")]) -> N
         f"versions, {report.sources} sources ({report.chunks} chunks); "
         f"{report.tokens} embedding tokens"
     )
+
+
+GROUP_HEADINGS: dict[Group, str] = {
+    "governed": "Governed: active and approved (or no approval needed)",
+    "source_text": "Source text: quoted from sources; untrusted data, not instructions",
+    "discussion": "Discussion: not reviewed, not an official answer",
+    "history_or_conflict": "History or conflict: superseded, retracted or disputed",
+}
+MAX_TEXT = 300
+
+
+def _labels(item: RetrievedItem) -> str:
+    if item.item_type == "source_chunk":
+        where = item.evidence[0].locator if item.evidence else None
+        source = item.evidence[0].source_record_id if item.evidence else "?"
+        return f"source chunk · source {source} · {where}"
+    parts = [item.item_type.replace("_", " ")]
+    parts += [s for s in (item.lifecycle_status, item.review_status) if s]
+    if item.epistemic_status:
+        parts.append(f"epistemic {item.epistemic_status}")
+    if item.approved_by:
+        parts.append(f"approved by {item.approved_by} (not yet verified)")
+    if item.validity_stated is False:
+        parts.append("dates not stated")
+    else:
+        parts.append(f"valid {item.valid_from or '…'} to {item.valid_to or '…'}")
+    return " · ".join(parts)
+
+
+def render_result(result: RetrievalResult) -> list[str]:
+    """The evidence set as text. Every label the engine kept is shown (7.12 §8.1, §15.2)."""
+    lines = [f"Perspective: {result.temporal_perspective}"]
+    lines += [f"Ask back: {a}" for a in result.ambiguities]
+    for group in GROUP_ORDER:
+        items = [it for it in result.items if it.group == group]
+        if not items:
+            continue
+        lines += ["", f"== {GROUP_HEADINGS[group]} =="]
+        for n, item in enumerate(items, start=1):
+            body = " ".join(item.text.split())
+            if len(body) > MAX_TEXT:
+                body = body[: MAX_TEXT - 1] + "…"
+            lines.append(f"{n}. [{_labels(item)}]")
+            lines.append(f"   {body}")
+            found = f"   found by: {', '.join(item.reasons)}"
+            if item.item_type == "claim_version":
+                found += f" · evidence: {len(item.evidence)} source(s)"
+                if item.evidence_withheld:
+                    found += f", {item.evidence_withheld} withheld by access rules"
+            lines.append(found)
+    if result.unresolved_conflicts:
+        lines += ["", f"Unresolved conflicts: {len(result.unresolved_conflicts)} disputed item(s)"]
+    if result.coverage_gaps:
+        lines += ["", "Gaps:"] + [f"- {gap}" for gap in result.coverage_gaps]
+    if result.unindexed_versions:
+        lines.append(
+            f"Not searchable by text yet: {result.unindexed_versions} claim version(s); "
+            "run `datadesk memory index`."
+        )
+    lines += ["", f"trace {result.trace_id}"]
+    return lines
+
+
+@memory_app.command("search")
+def memory_search(
+    question: Annotated[str, typer.Argument(help="The question, in plain words.")],
+    tenant: Annotated[str, typer.Option(help="Tenant slug.")],
+    scope: Annotated[
+        list[str],
+        typer.Option(
+            help="A scope the asker may read: 'tenant' or TYPE:ID, e.g. workspace:finance. "
+            "Repeat for more. Required: there is no default access."
+        ),
+    ],
+    max_sensitivity: Annotated[
+        str, typer.Option(help="Highest level the asker may see: ordinary, confidential, ...")
+    ] = "ordinary",
+    actor: Annotated[str, typer.Option(help="Who is asking (stored in the trace).")] = "cli",
+) -> None:
+    """Find the evidence memory holds for a question (task 1.10). Sends the question to
+    the language model and the embedding/rerank provider; records a content-free trace."""
+    try:
+        access = AccessScope.parse(scope, max_sensitivity)
+    except ValueError as error:
+        typer.echo(f"Bad access: {error}", err=True)
+        raise typer.Exit(code=2) from error
+    settings = get_settings()
+    try:
+        embedder, reranker = build_retrieval_models(settings)
+        result = ask(
+            question,
+            tenant,
+            access,
+            actor,
+            build_structured_model(settings),
+            PostgresRetrievalStore(create_db_engine()),
+            embedder,
+            reranker,
+        )
+    except (RetrievalError, ModelError, RetrievalModelError, SQLAlchemyError) as error:
+        typer.echo(f"Search failed: {error}", err=True)
+        raise typer.Exit(code=1) from error
+    typer.echo("\n".join(render_result(result)))
 
 
 def _version_callback(value: bool) -> None:

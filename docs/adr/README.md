@@ -20,7 +20,7 @@ is made, with the next free number.
 | Event delivery | Outbox, idempotent consumers, delivery guarantees | 1.9 |
 | Authorization model | Tenant, workspace, resource, row and column scope | 1.14, 5.2 |
 | Workflow durability | Checkpoint and recovery guarantees | 2.3, 4.7 |
-| Model gateway | Fallback behaviour and per-task routing (model chosen in ADR-0003) | 2.6 |
+| Model gateway | Fallback behaviour, retries on provider rate limits, per-task routing (model chosen in ADR-0003) | 2.6 |
 | Artifact storage | Size, lifecycle, retention, access | 3.3 |
 | Deployment topology | API, worker, scheduler and dispatcher roles | 5.17 |
 

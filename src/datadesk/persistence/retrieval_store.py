@@ -38,7 +38,6 @@ _CLAIM_ALLOWED = f"""
     AND NOT (CAST(:governed AS boolean) AND v.lifecycle_status = 'candidate')
     AND v.recorded_period @> {_KNOWN}
     AND v.valid_period && {_PERIOD}
-    AND (cardinality(CAST(:kinds AS text[])) = 0 OR c.knowledge_type = ANY(CAST(:kinds AS text[])))
 """
 # The registry is tenant-wide and ordinary: visible only with the tenant-wide scope.
 _METRIC_ALLOWED = f"""
@@ -48,7 +47,6 @@ _METRIC_ALLOWED = f"""
     AND NOT (CAST(:governed AS boolean) AND mv.lifecycle_status = 'candidate')
     AND mv.recorded_period @> {_KNOWN}
     AND mv.valid_period && {_PERIOD}
-    AND (cardinality(CAST(:kinds AS text[])) = 0 OR 'definition' = ANY(CAST(:kinds AS text[])))
 """
 # Source text has no valid period; it exists for a "known then" question only once captured.
 _SOURCE_ALLOWED = f"""
@@ -163,7 +161,6 @@ class PostgresRetrievalStore:
             "known": request.known_at,
             "vf": request.valid_from,
             "vt": request.valid_to,
-            "kinds": list(request.knowledge_types),
             "entities": list(request.entity_ids),
         }
 

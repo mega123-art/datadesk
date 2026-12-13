@@ -76,6 +76,10 @@ settled before the memory schema can be written.
   (how rare a word is) come from the whole index, all tenants together, so one tenant's text
   slightly shifts another's ranking, never what it can see. Per-tenant statistics would need
   per-tenant indexes: task 1.14 decides.
+- **Knowledge type is a hint, not a filter** (7.12 §5.1 does not list it). Found in a live run:
+  the interpreter guessed "definitions" and the approval record (an event) disappeared. The
+  guessed types stay in the request and trace; their use as a ranking signal is tuned by the
+  benchmark (task 1.15). `retrieval-v2`.
 - **The metric registry is tenant-wide**: its versions are returned only to an asker with the
   tenant-wide scope.
 - **Fusion and grouping.** RRF with k = 60, 50 results per search, 30 reranked (ADR-0002).
@@ -87,6 +91,17 @@ settled before the memory schema can be written.
   in the asker's result, because they reveal that hidden records exist.
 - **No retrieval cache yet** (7.12 §12): no measured need. Freshness is reported instead (the
   number of eligible versions with no projection); outbox-driven indexing is task 1.9.
+- **`datadesk memory search`** needs `--scope` (repeatable, `tenant` or `type:id`) and takes
+  `--max-sensitivity`; with no scope it does not run. The printout keeps every label: group
+  headings, statuses, "dates not stated", withheld evidence, gaps, unindexed count, trace id.
+  An approver is shown as "not yet verified" until tasks 1.8 / 1.14 check it against roles.
+- **Order of checks (known gap).** The interpreter model is called before the tenant is
+  looked up, so a mistyped tenant costs one model call before failing. Task 1.14 resolves
+  the asker (tenant, principal) before any other work.
+- **Provider rate limits.** A Voyage account without a payment method is capped at 3
+  requests per minute; indexing plus one question needs about five. No retry logic was
+  added: a rate-limited search fails cleanly and is traced as failed. Retries and backoff
+  belong to the gateway's fallback rules (task 2.6).
 
 ### Memory schema (task 1.4)
 - Schemas by owner: `memory` (memory domain), `semantic` (metric registry), `public.tenants` and

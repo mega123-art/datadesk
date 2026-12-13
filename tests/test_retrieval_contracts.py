@@ -77,6 +77,27 @@ def test_sensitivity_levels_include_everything_up_to_the_maximum() -> None:
     assert FINANCE.sensitivity_levels == ("ordinary",)
 
 
+def test_access_parses_from_the_stores_spelling() -> None:
+    access = AccessScope.parse(["tenant", " workspace:finance "], "confidential")
+    assert access.scopes == frozenset({("tenant", None), ("workspace", "finance")})
+    assert access.max_sensitivity == "confidential"
+
+
+@pytest.mark.parametrize(
+    ("scopes", "level", "message"),
+    [
+        ([], "ordinary", "no default access"),
+        (["planet:mars"], "ordinary", "unknown scope type"),
+        (["workspace"], "ordinary", "needs an id"),  # the schema rule still applies
+        (["tenant:acme"], "ordinary", "needs an id"),
+        (["tenant"], "secret", "unknown sensitivity"),
+    ],
+)
+def test_parsed_access_is_still_checked(scopes: list[str], level: str, message: str) -> None:
+    with pytest.raises(ValueError, match=message):
+        AccessScope.parse(scopes, level)
+
+
 def test_request_needs_a_search_text() -> None:
     with pytest.raises(ValueError, match="search text"):
         RetrievalRequest(tenant="acme", question=QUESTION, access=FINANCE, searches=("  ",))

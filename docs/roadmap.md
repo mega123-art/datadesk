@@ -75,7 +75,7 @@ See [ADR-0001](adr/0001-phase-order-and-stack.md). Summary:
 | 1.7 | **Build**: Entity resolution (normalize → blocking → compare → score → thresholds) + knowledge graph as plain Postgres tables | [Lesson 5](../ChatGPT-DataDesk%20Project%20Blueprint-20261204-1750.md) L3771–4505 (graph decision L4304–4340) | [ ] |
 | 1.8 | **Build**: Consolidation engine — duplicate/corroboration/update/contradiction/correction/scope cases, lifecycle states, idempotency, **governance: review status, approval/promotion to authoritative, domain-specific source authority, unresolved conflicts as valid memory** | [Lesson 6](../ChatGPT-DataDesk%20Project%20Blueprint-20261204-1750.md) L4541–5538 (approval/trust L5077–5119); deep dive [7.13](../ChatGPT-DataDesk%20Project%20Blueprint-20261204-1750.md) L19656–22074 (evidence assessment L20423–20558, conflicts L20659–20869); [7.11 Part 7](../ChatGPT-DataDesk%20Project%20Blueprint-20261204-1750.md) L17288–17494 (evolution, dedup vs corroboration, supersession/retraction, summaries as projections, deletion and invalidation) | [ ] |
 | 1.9 | **Build**: Transactional correctness — canonical vs projections, DB transactions, outbox, idempotent ingestion, concurrency | [7.13 §12](../ChatGPT-DataDesk%20Project%20Blueprint-20261204-1750.md) L21171–21369 | [ ] |
-| 1.10 | **Build**: Hybrid retrieval engine — query understanding/decomposition, lexical (FTS) + dense (pgvector) + structured retrieval, RRF, evidence-aware rerank (pass 1a reranks on raw evidence links; upgraded after 1.8 to use evidence assessment and corroboration). The relationship channel is built in 1.11, after 1.7 fills entities and relationships | [7.12](../ChatGPT-DataDesk%20Project%20Blueprint-20261204-1750.md) L18202–19626 (decomposition L18279–18365, hard filters vs signals L18601–18686) | [ ] |
+| 1.10 | **Build**: Hybrid retrieval engine — query understanding/decomposition, lexical (FTS) + dense (pgvector) + structured retrieval, RRF, evidence-aware rerank (pass 1a reranks on raw evidence links; upgraded after 1.8 to use evidence assessment and corroboration). The relationship channel is built in 1.11, after 1.7 fills entities and relationships | [7.12](../ChatGPT-DataDesk%20Project%20Blueprint-20261204-1750.md) L18202–19626 (decomposition L18279–18365, hard filters vs signals L18601–18686) | [x] |
 | 1.11 | **Build**: **Relationship retrieval channel** (added to the 1.10 RRF fusion; moved here from 1.10 because it needs 1.7's entities and relationships) + temporal retrieval (two-dimensional time queries) + **multi-hop retrieval** (bounded traversal, paths as evidence) | [7.12 §6–7](../ChatGPT-DataDesk%20Project%20Blueprint-20261204-1750.md) L18686–18881; [Lesson 3 §1D](../ChatGPT-DataDesk%20Project%20Blueprint-20261204-1750.md) L1599–1629 (relational retrieval) | [ ] |
 | 1.12 | **Build**: Context assembly — structure, budget allocation, prioritization, summaries as projections with provenance | [7.11 Part 5](../ChatGPT-DataDesk%20Project%20Blueprint-20261204-1750.md) L16945–17235; [7.12 §9–10](../ChatGPT-DataDesk%20Project%20Blueprint-20261204-1750.md) L18941–19173 | [ ] |
 | 1.13 | **Build**: Retrieval caching + freshness (scope-aware keys, invalidation events) | [7.12 §12](../ChatGPT-DataDesk%20Project%20Blueprint-20261204-1750.md) L19254–19323 | [ ] |
@@ -141,6 +141,14 @@ See [ADR-0001](adr/0001-phase-order-and-stack.md). Summary:
 | 5. Controlled Execution | 3.7 (+ Phase 2 action gate, budgets) |
 | 6. Result Verification | 3.8, 3.9 |
 | 7. Explanation & Investigation Memory | 3.10, 3.11 |
+
+### Phase 3 rule — no dataset in the code
+
+DataDesk must work on any database, not just Olist. **Olist knowledge lives only in data** (seed tables, metric registry rows, memories, discovered schema), **never in code or prompts**.
+- No table names, column names, joins, metric formulas or example questions from Olist in `src/` or in prompts. The blueprint's Phase 3 examples use Olist tables: copy the idea, never the names.
+- Enforced by `tests/test_architecture.py::test_no_dataset_names_in_code` ("olist" may appear only in the seed loader and its CLI command). Extend the forbidden list as Phase 3 adds dataset-specific names.
+- Phase 3 is proven on a **second public dataset** with a different shape (e.g. SaaS subscriptions), with no code changes, before it counts as done.
+- Open item (needs an ADR, decide at 1.7 or 3.6): `business_entities.entity_type` and the contract's `EntityType` list a marketplace shape (`seller`, `customer`, `product`, `category`). Other businesses need other types; make the list tenant-defined or move the shape into data.
 
 ## Phase 4 — Multi-agent + adaptive routing (NOT skipped)
 

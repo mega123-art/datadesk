@@ -117,7 +117,8 @@ class RetrievalStore(Protocol):
 
 # ── The engine ───────────────────────────────────────────────────────────────
 
-RETRIEVAL_VERSION = "retrieval-v1"  # bump when ranking, grouping or filter rules change
+# Bump when ranking, grouping or filter rules change. v2: knowledge type is not a filter.
+RETRIEVAL_VERSION = "retrieval-v2"
 RRF_K = 60
 
 # §8.1 presentation order: the governed answer, its evidence, discussion, then history.
