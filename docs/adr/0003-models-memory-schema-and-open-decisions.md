@@ -36,6 +36,19 @@ settled before the memory schema can be written.
 - Calls are synchronous for now, like the rest of the code. Revisit when the harness needs
   parallel model calls (task 2.7).
 
+### Ingestion (task 1.6)
+- Two model calls per source: classify (stage 2), then extract only if the admission policy
+  says the source is worth remembering. Chatter and one-off requests cost one small call.
+- Every extracted claim is written as `candidate` + `pending` review. Promotion is task 1.8.
+- Source text lives in `memory.source_contents`, separate from its record, so it can be purged.
+- Idempotency key: source type + external id + content hash + pipeline version. A succeeded
+  run is never repeated; a failed one is retried in place. Claims are written in the same
+  transaction that marks the run succeeded. No transaction stays open during model calls.
+- Entity matching here is exact only (canonical key, or an approved alias). An unmatched
+  mention creates a new entity whose alias awaits review; merging is task 1.7.
+- Dates must quote the source words they come from; extraction never returns `confirmed`.
+- Runs synchronously from the CLI for now; asynchronous workers and the outbox are task 1.9.
+
 ### Memory schema (task 1.4)
 - Schemas by owner: `memory` (memory domain), `semantic` (metric registry), `public.tenants` and
   `public.audit_events` (shared).

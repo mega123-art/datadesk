@@ -21,7 +21,7 @@ from datadesk.llm.factory import build_structured_model
 from datadesk.llm.schema import strict_json_schema
 from datadesk.llm.structured import StructuredGateway
 from datadesk.memory.contracts import (
-    CLAIM_EXTRACTION_V1,
+    CLAIM_EXTRACTION_V2,
     ClaimExtraction,
     check_claim_extraction,
 )
@@ -53,8 +53,11 @@ def _claim(**changes: Any) -> dict[str, Any]:
         "valid_from": "2026-10-01",
         "valid_to": None,
         "qualifiers": [],
+        "date_evidence": "Starting October 1, 2026",
         "epistemic_status": "observed",
         "evidence_quote": "active customers exclude trial accounts",
+        "extraction_confidence": 0.95,
+        "ambiguities": [],
     }
     return claim | changes
 
@@ -69,7 +72,7 @@ def _request(**changes: Any) -> ModelRequest:
         "messages": (Message("user", SOURCE),),
         "prompt_version": "test-v1",
         "request_id": "r1",
-        "response_contract": CLAIM_EXTRACTION_V1,
+        "response_contract": CLAIM_EXTRACTION_V2,
     }
     return ModelRequest(**(values | changes))
 
@@ -104,7 +107,7 @@ def test_valid_reply_on_first_attempt_uses_native_schema() -> None:
     assert result.value.claims[0].predicate == "excludes"
     sent = provider.calls[0][1]
     assert sent.json_schema == strict_json_schema(ClaimExtraction)
-    assert sent.response_contract == CLAIM_EXTRACTION_V1
+    assert sent.response_contract == CLAIM_EXTRACTION_V2
 
 
 @pytest.mark.parametrize(

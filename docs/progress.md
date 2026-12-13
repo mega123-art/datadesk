@@ -32,7 +32,7 @@ Rules:
 ## Task status
 
 Current phase: **1 — Memory + LLM core**
-Next task: **1.6 — Build: ingestion + atomic claim extraction pipeline**
+Next task: **1.10 — Build: hybrid retrieval engine** (pass 1a order: 1.6 → 1.10 → 1.12 → 1.15a → 1.15)
 
 ## Session log
 
@@ -115,3 +115,9 @@ Next task: **1.6 — Build: ingestion + atomic claim extraction pipeline**
 - Built: `shared/model_gateway.py` (port), `llm/` (capabilities, strict schema, `StructuredGateway`, Anthropic/OpenRouter/fake adapters, factory), `memory/contracts.py` (claim extraction v1 + meaning check), settings for provider/model/OpenRouter key; `anthropic` and `httpx` added; architecture test extended.
 - Verified: 40 passed, 1 skipped (live test, needs DATADESK_LIVE_LLM=1 and credentials).
 - Next: task 1.6 — read Lesson 6 §3 L4685–4814 and 7.11 Part 4 L16727–16945.
+
+### Session 3 (cont.) — 2026-12-13 — Task 1.6 (Ingestion + claim extraction) ✅
+- Read: Lesson 6 §3 L4685–4814 (seven pipeline stages), 7.11 Part 4 L16727–16945 (admission policy, extraction, normalisation, consolidation preview). Concept notes: idempotency; ingested text is untrusted data.
+- Built: migration `f1c6a92d3e57` (`memory.source_contents`); `memory/contracts.py` v2 (classification + extraction with date evidence, confidence, ambiguities); `memory/prompts.py`; `memory/ingestion.py` (pipeline, admission policy, normalisation); `persistence/memory_store.py` (Postgres port); CLI `datadesk tenant create`, `datadesk memory ingest`.
+- Verified: 50 passed, 1 skipped (live). Database container had stopped; restarted with `docker compose up -d`.
+- Next: task 1.10 — read 7.12 L18202–19626 (in parts).

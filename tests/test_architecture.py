@@ -23,7 +23,7 @@ DOMAINS = frozenset({"memory", "semantic", "harness", "analytics"})
 TECH_LIBRARIES = frozenset(
     {"sqlalchemy", "alembic", "psycopg", "pgvector", "typer", "anthropic", "httpx"}
 )
-INFRA_MODULES = frozenset({"db", "cli", "seed", "llm"})
+INFRA_MODULES = frozenset({"db", "cli", "seed", "llm", "persistence"})
 
 
 def _imported_modules(path: Path) -> set[str]:

@@ -11,6 +11,7 @@ Migrations: `d2a8f61c4b90` (foundations) and `e5b3c07a9f21` (memory and registry
 | Source records: type, external id, created/captured times, hash, location, creator, sensitivity (L2803–2818, L1997–2011) | `memory.source_records` | `_source` helper; cross-tenant test |
 | Source access scope and retention state (L2004–2010, L3551–3557) | `scope_type`, `scope_id`, `retention_state` | — (checks only) |
 | Query-result evidence keeps its query and inputs (L2026, L2350) | `source_records.metadata`, `derivations` | — (filled in Phase 3) |
+| Source content kept apart from its record, purgeable (L4705–4708) | `memory.source_contents` (task 1.6) | `test_definition_message_becomes_candidate_claims` |
 | Extraction activity: model, version, prompt, schema, time, output, validation (L2846–2856) | `memory.ingestion_runs` | `test_ingestion_and_evidence_are_idempotent` |
 | Idempotent ingestion key (L3422–3424) | `UNIQUE (tenant_id, idempotency_key)` | same |
 | Claim identity vs versions (L2868–2934) | `memory_claims`, `memory_claim_versions` | all claim tests |

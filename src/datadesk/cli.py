@@ -5,6 +5,8 @@ Typed commands only (ADR-0001) — seed data and admin operations live here,
 never as loose scripts.
 """
 
+import sys
+from datetime import datetime
 from pathlib import Path
 from typing import Annotated
 
@@ -13,8 +15,13 @@ import typer
 from sqlalchemy.exc import SQLAlchemyError
 
 from datadesk import __version__
+from datadesk.config import get_settings
 from datadesk.db import create_db_engine
+from datadesk.llm.factory import build_structured_model
+from datadesk.memory.ingestion import IngestionError, SourceInput, ingest
+from datadesk.persistence.memory_store import PostgresMemoryStore, create_tenant
 from datadesk.seed import SeedError, load_olist
+from datadesk.shared.model_gateway import ModelError
 
 app = typer.Typer(
     help="DataDesk — governed AI data analyst.",
@@ -45,6 +52,84 @@ def seed_olist(
         return
     for table, rows in counts.items():
         typer.echo(f"{table}: {rows:,} rows")
+
+
+tenant_app = typer.Typer(help="Manage tenants (isolated customer accounts).", no_args_is_help=True)
+app.add_typer(tenant_app, name="tenant")
+
+
+@tenant_app.command("create")
+def tenant_create(slug: str, name: str) -> None:
+    """Create a tenant, e.g. `datadesk tenant create olist "Olist"`."""
+    try:
+        with create_db_engine().begin() as conn:
+            tenant_id = create_tenant(conn, slug, name)
+    except SQLAlchemyError as error:
+        typer.echo(f"Could not create tenant: {error.__cause__ or error}", err=True)
+        raise typer.Exit(code=1) from error
+    typer.echo(f"tenant {slug}: {tenant_id}")
+
+
+memory_app = typer.Typer(help="Business memory.", no_args_is_help=True)
+app.add_typer(memory_app, name="memory")
+
+
+@memory_app.command("ingest")
+def memory_ingest(
+    tenant: Annotated[str, typer.Option(help="Tenant slug.")],
+    external_id: Annotated[str, typer.Option(help="The source's id in its own system.")],
+    file: Annotated[Path | None, typer.Argument(help="Text file; omit to read stdin.")] = None,
+    source_type: Annotated[str, typer.Option(help="Kind of source.")] = "conversation_message",
+    author: Annotated[str | None, typer.Option(help="Who wrote it.")] = None,
+    channel: Annotated[str | None, typer.Option(help="Where it was written.")] = None,
+    sent_at: Annotated[
+        datetime | None, typer.Option(help="When it was written (resolves relative dates).")
+    ] = None,
+    sensitivity: Annotated[str, typer.Option(help="ordinary, confidential, ...")] = "ordinary",
+    actor: Annotated[str, typer.Option(help="Who is capturing it.")] = "cli",
+) -> None:
+    """Capture one source and extract candidate claims from it (task 1.6)."""
+    content = file.read_text() if file else sys.stdin.read()
+    if not content.strip():
+        typer.echo("Nothing to ingest: the source is empty.", err=True)
+        raise typer.Exit(code=1)
+    settings = get_settings()
+    source = SourceInput(
+        tenant=tenant,
+        source_type=source_type,
+        external_source_id=external_id,  # type: ignore[arg-type]
+        content=content,
+        created_by=actor,
+        author=author,
+        channel=channel,
+        source_created_at=sent_at,
+        sensitivity=sensitivity,  # type: ignore[arg-type]
+    )
+    try:
+        outcome = ingest(
+            source,
+            build_structured_model(settings),
+            PostgresMemoryStore(create_db_engine()),
+            settings.model_name,
+        )
+    except (IngestionError, ModelError, SQLAlchemyError) as error:
+        typer.echo(f"Ingestion failed: {error}", err=True)
+        raise typer.Exit(code=1) from error
+
+    typer.echo(f"run {outcome.run_id}: {outcome.status}")
+    if outcome.admission:
+        typer.echo(f"admission: {outcome.admission.reason}")
+        if outcome.admission.review_note:
+            typer.echo(f"review: {outcome.admission.review_note}")
+    for claim in outcome.claims:
+        period = f"{claim.valid_from or '…'} to {claim.valid_to or '…'}"
+        typer.echo(
+            f"- [{claim.epistemic_status}] {claim.subject_name} · {claim.predicate} · "
+            f"{claim.value} ({period})"
+        )
+    if outcome.status == "failed":
+        typer.echo(f"error: {outcome.error}", err=True)
+        raise typer.Exit(code=1)
 
 
 def _version_callback(value: bool) -> None:
