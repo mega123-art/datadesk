@@ -9,8 +9,9 @@ from uuid import UUID, uuid4
 
 from test_cli import _item
 
-from datadesk.memory.context import OMISSION_NOTE_RESERVE, assemble, entry_text
+from datadesk.memory.context import assemble
 from datadesk.memory.context_contracts import BudgetProfile
+from datadesk.memory.context_text import entry_text
 from datadesk.memory.retrieval_contracts import (
     EntityName,
     EvidenceRef,
@@ -111,10 +112,17 @@ def test_an_exact_repeat_is_listed_but_a_conflict_never_is() -> None:
 
 
 def _room_for(*items: RetrievedItem) -> int:
-    """The smallest budget that fits exactly these items (header, notes and the
-    space reserved for the "left out" note included)."""
-    package = assemble(_result(*items), QUESTION, COUNTER, HUGE)
-    return package.used_tokens + COUNTER.count(OMISSION_NOTE_RESERVE)
+    """The smallest budget that keeps all these items, found by asking the assembler:
+    more budget never keeps fewer items, so a binary search finds the edge."""
+    low, high = 1, 1_000_000
+    while low < high:
+        mid = (low + high) // 2
+        package = assemble(_result(*items), QUESTION, COUNTER, BudgetProfile(mid, {}))
+        if len(package.entries) == len(items):
+            high = mid
+        else:
+            low = mid + 1
+    return low
 
 
 def test_mandatory_items_stay_even_over_budget_and_the_rest_is_listed() -> None:

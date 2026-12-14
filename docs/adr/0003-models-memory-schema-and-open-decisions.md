@@ -122,6 +122,13 @@ settled before the memory schema can be written.
   condense overflowing discussion and source text, never governed definitions, approvals,
   conflicts or validity (7.12 §10.2). A check rejects a summary that claims more authority
   than its sources (no "decided"/"approved" unless a source is governed).
+- **Rendering (`memory-context-v1`).** A fixed, versioned format guide goes in the system
+  prompt (identical every request, so it caches); the per-question package goes last.
+  Only DataDesk's templates write headings, `[label]` lines and NOTES. Everything else
+  (record text, quotes, the question, entity names, ask-backs) is inside `<text>` with
+  markup escaped and continuation lines marked `| `, so no line of content can start like
+  ours; a note that quotes a record keeps the quote inside `<text>`. The size is measured on
+  the rendered text; while filling, entries are counted against a skeleton of every heading.
 - **Over budget:** fill by the 7.12 §9.4 priority order; conflicts are never dropped; anything
   left out is listed in the package, never silently cut; the end is never truncated.
 

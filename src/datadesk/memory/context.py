@@ -10,13 +10,15 @@ Rules, in order:
 4. Notes are written here, by code, from statuses and dates: never by a model and never
    from source text.
 
-Each entry's text form is defined here (`entry_text`) so that what is counted is what
-the model reads; the renderer reuses it.
+Text forms live in `context_text`; what is counted is what the model reads: entries are
+counted with their separator against a skeleton of every heading, and the final size is
+measured on the rendered text.
 """
 
 from collections import Counter
 from collections.abc import Sequence
-from datetime import date, timedelta
+from dataclasses import replace
+from datetime import date
 from html import escape
 from uuid import UUID
 
@@ -33,6 +35,15 @@ from datadesk.memory.context_contracts import (
     Section,
     section_for,
 )
+from datadesk.memory.context_text import (
+    entry_cost_text,
+    header_text,
+    last_day,
+    notes_text,
+    render,
+    skeleton,
+    validity_text,
+)
 from datadesk.memory.retrieval_contracts import RetrievalResult, RetrievedItem
 from datadesk.shared.token_counting import TokenCounter
 
@@ -48,87 +59,8 @@ NOTE_ORDER: tuple[NoteKind, ...] = (
 )
 # Space kept for the "left out for space" note, which is written after filling.
 OMISSION_NOTE_RESERVE = (
-    "Left out for space: 999 evidence, 999 history, 999 discussion, 999 investigations "
-    "(each is listed in the package's omissions)."
+    "- Left out for space: 999 evidence, 999 history, 999 discussion, 999 investigations."
 )
-
-# ── Text forms ───────────────────────────────────────────────────────────────
-
-
-def last_day(valid_to: date) -> date:
-    """Periods end exclusive in the database ([from, to)); people read the last day."""
-    return valid_to - timedelta(days=1)
-
-
-def validity_text(item: RetrievedItem) -> str:
-    if item.validity_stated is False:
-        return "dates not stated"
-    start = item.valid_from.isoformat() if item.valid_from else "…"
-    end = last_day(item.valid_to).isoformat() if item.valid_to else "…"
-    return f"valid {start} to {end}"
-
-
-def _source_name(source_type: str | None, external_id: str | None, record_id: UUID) -> str:
-    return f"{source_type} {external_id}" if external_id else f"source {record_id}"
-
-
-def entry_text(section: Section, item: RetrievedItem) -> str:
-    """One entry as the model reads it: a label line built by code from status fields,
-    the record's own words inside <text> (escaped, so they cannot close the tag or pass
-    as ours), then where it came from."""
-    if item.item_type == "source_chunk":
-        ref = item.evidence[0] if item.evidence else None
-        where = (
-            f"{_source_name(ref.source_type, ref.external_source_id, ref.source_record_id)}"
-            f" · {ref.locator}"
-            if ref
-            else "source unknown"
-        )
-        label = f"quoted source · {where}"
-    else:
-        kind = "metric definition" if item.item_type == "metric_version" else "claim"
-        version = f" v{item.version_number}" if item.version_number is not None else ""
-        parts = [f"{kind}{version}"]
-        parts += [s for s in (item.lifecycle_status, item.review_status) if s]
-        if item.epistemic_status and item.epistemic_status != "observed":
-            parts.append(f"epistemic {item.epistemic_status}")
-        if item.review_status == "approved":
-            parts.append(
-                f"approved by {item.approved_by} (not yet verified)"
-                if item.approved_by
-                else "approver not recorded"
-            )
-        parts.append(validity_text(item))
-        label = " · ".join(parts)
-    lines = [f"[{label}]", f"<text>{escape(item.text, quote=False)}</text>"]
-    if item.item_type != "source_chunk":
-        cited = [
-            f"{_source_name(r.source_type, r.external_source_id, r.source_record_id)} "
-            f"({r.role}{', ' + r.locator if r.locator else ''})"
-            for r in item.evidence
-        ]
-        withheld = f"; {item.evidence_withheld} withheld" if item.evidence_withheld else ""
-        lines.append(f"evidence: {'; '.join(cited) if cited else 'none linked'}{withheld}")
-    return "\n".join(lines)
-
-
-def header_text(result: RetrievalResult, question: str) -> str:
-    """The fixed parts: question, entities, period, what to ask back, gaps."""
-    lines = [f"QUESTION\n<text>{escape(question, quote=False)}</text>"]
-    if result.entities:
-        named = "; ".join(f"{e.entity_type}: {e.canonical_name}" for e in result.entities)
-        lines.append(f"ENTITIES\n{named}")
-    lines.append(f"TEMPORAL REQUIREMENT\n{result.temporal_perspective}")
-    if result.ambiguities:
-        lines.append("ASK BACK\n" + "\n".join(f"- {a}" for a in result.ambiguities))
-    if result.coverage_gaps:
-        lines.append("COVERAGE GAPS\n" + "\n".join(f"- {g}" for g in result.coverage_gaps))
-    return "\n\n".join(lines)
-
-
-def notes_text(notes: Sequence[DerivedNote]) -> str:
-    return "NOTES\n" + "\n".join(f"- {n.text}" for n in notes) if notes else ""
-
 
 # ── Notes ────────────────────────────────────────────────────────────────────
 
@@ -148,7 +80,8 @@ def _name(item: RetrievedItem) -> str:
     kind = "metric definition" if item.item_type == "metric_version" else "claim"
     version = f" v{item.version_number}" if item.version_number is not None else ""
     words = " ".join(item.text.split())
-    return f'{kind}{version} ("{words[:60]}{"…" if len(words) > 60 else ""}")'
+    excerpt = escape(words[:60] + ("…" if len(words) > 60 else ""), quote=False)
+    return f"{kind}{version} <text>{excerpt}</text>"  # record words stay marked as data
 
 
 def _evidence_notes(result: RetrievalResult, entries: Sequence[PackageEntry]) -> list[DerivedNote]:
@@ -244,7 +177,7 @@ def assemble(
     seen: set[str] = set()
     for entry in candidates:
         key = _key(entry.item.text)
-        tokens = counter.count(entry_text(entry.section, entry.item))
+        tokens = counter.count(entry_cost_text(entry))
         if key in seen and entry.section not in MANDATORY:
             omissions.append(Omission(entry.section, entry.item.item_id, "duplicate", tokens))
             continue
@@ -253,11 +186,17 @@ def assemble(
 
     mandatory = [e for e in unique if e.section in MANDATORY]
     optional = [e for e in unique if e.section not in MANDATORY]
-    # Notes depend only on what is kept, except the omission note: space is reserved for it.
-    fixed = counter.count(header_text(result, question)) + counter.count(OMISSION_NOTE_RESERVE)
-    first_notes = _evidence_notes(result, mandatory + optional)  # longest possible set
-    fixed += counter.count(notes_text(first_notes))
-    used = fixed + sum(e.tokens for e in mandatory)
+    header = header_text(
+        question,
+        result.entities,
+        result.temporal_perspective,
+        result.ambiguities,
+        result.coverage_gaps,
+    )
+    # Notes only shrink as items are left out, except the omission note: space is reserved.
+    first_notes = _evidence_notes(result, mandatory + optional)
+    widest_notes = notes_text(first_notes) + "\n" + OMISSION_NOTE_RESERVE
+    used = counter.count(skeleton(header, widest_notes)) + sum(e.tokens for e in mandatory)
     mandatory_need = used
 
     remaining = profile.total - used
@@ -284,12 +223,7 @@ def assemble(
     left_out = Counter(o.section for o in omissions if o.reason == "budget")
     if left_out:
         counts = ", ".join(f"{left_out[s]} {s}" for s in SECTION_ORDER if left_out[s])
-        notes.append(
-            DerivedNote(
-                "omitted_for_space",
-                f"Left out for space: {counts} (each is listed in the package's omissions).",
-            )
-        )
+        notes.append(DerivedNote("omitted_for_space", f"Left out for space: {counts}."))
     if mandatory_need > profile.total:
         notes.append(
             DerivedNote(
@@ -300,12 +234,7 @@ def assemble(
             )
         )
     notes.sort(key=lambda n: NOTE_ORDER.index(n.kind))
-    used = (
-        counter.count(header_text(result, question))
-        + counter.count(notes_text(notes))
-        + sum(e.tokens for e in kept)
-    )
-    return ContextPackage(
+    package = ContextPackage(
         question=question,
         retrieval_trace_id=result.trace_id,
         temporal_perspective=result.temporal_perspective,
@@ -314,9 +243,10 @@ def assemble(
         notes=tuple(notes),
         omissions=tuple(omissions),
         budget=profile.total,
-        used_tokens=used,
+        used_tokens=0,
         counter=counter.name,
         coverage_gaps=result.coverage_gaps,
         ambiguities=result.ambiguities,
         unindexed_versions=result.unindexed_versions,
     )
+    return replace(package, used_tokens=counter.count(render(package)))
