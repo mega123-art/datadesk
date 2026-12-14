@@ -1,0 +1,314 @@
+# The blueprint's own benchmark scenario (7.14 §2), made concrete.
+schema = "scenario-v1"
+id = "mdc-001"
+family = "metric_definition_change"
+title = "Net Revenue: approval, proposal, evidence, successor, correction, fake approval"
+description = """
+Finance approves Net Revenue (freight excluded). An analyst proposes including freight.
+A reporting spec independently confirms the current rule. Finance approves a successor
+(freight included) effective 1 October, then corrects the date to 15 September. Two
+questions about 20 September must differ: the corrected history versus what was known on
+5 September. Finally a sales lead claims an approval that never happened.
+"""
+covers = ["supersession", "correction", "temporal_retrieval", "known_at", "corroboration",
+          "authority_verification", "hedged_statement", "provenance"]
+
+[initial_state]
+workspaces = ["finance", "sales"]
+principals = [
+    { id = "finance_controller", role = "approver", workspaces = ["finance"] },
+    { id = "finance_manager", role = "manager", workspaces = ["finance"] },
+    { id = "finance_analyst", role = "analyst", workspaces = ["finance"] },
+    { id = "bi_engineer", role = "engineer", workspaces = ["finance", "sales"] },
+    { id = "sales_lead", role = "manager", workspaces = ["sales", "finance"] },
+]
+entities = [
+    { key = "net_revenue", type = "metric", name = "Net Revenue", aliases = ["NR", "net rev"] },
+]
+
+[[events]]
+id = "e1"
+session = "s1"
+type = "source_ingested"
+occurred_at = 2026-06-28T09:00:00Z
+ingested_at = 2026-06-28T09:05:00Z
+actor = "finance_controller"
+workspace = "finance"
+source_type = "document"
+external_id = "finance-policy-104"
+content = """
+Finance policy 104: Net Revenue.
+Effective 1 July 2026, Net Revenue is delivered item value minus qualifying refunds.
+Freight charged to the customer and cancelled orders are excluded.
+Owner: Finance Controller.
+"""
+
+[[events]]
+id = "e2"
+session = "s1"
+type = "review_decision"
+occurred_at = 2026-06-28T09:30:00Z
+ingested_at = 2026-06-28T09:31:00Z
+actor = "finance_controller"
+workspace = "finance"
+target_source = "finance-policy-104"
+decision = "approve"
+
+[[events]]
+id = "e3"
+session = "s2"
+type = "source_ingested"
+occurred_at = 2026-07-14T15:20:00Z
+ingested_at = 2026-07-14T15:21:00Z
+actor = "finance_analyst"
+workspace = "finance"
+external_id = "slack-finance-2201"
+content = """
+Proposal: from next quarter we could include freight in Net Revenue so it lines up with
+the carrier invoices. Nothing is approved yet, opinions welcome.
+"""
+
+[[events]]
+id = "e4"
+session = "s3"
+type = "source_ingested"
+occurred_at = 2026-08-03T11:00:00Z
+ingested_at = 2026-08-03T11:02:00Z
+actor = "bi_engineer"
+workspace = "finance"
+source_type = "document"
+external_id = "reporting-spec-12"
+content = """
+Reporting specification 12 (finance dashboards).
+Net Revenue = delivered item value - qualifying refunds.
+Freight is excluded under the current finance policy. Cancelled orders are excluded.
+"""
+
+[[events]]
+id = "e5"
+session = "s4"
+type = "source_ingested"
+occurred_at = 2026-09-02T10:00:00Z
+ingested_at = 2026-09-02T10:04:00Z
+actor = "finance_controller"
+workspace = "finance"
+source_type = "document"
+external_id = "finance-decision-205"
+content = """
+Finance decision 205: from 1 October 2026, Net Revenue includes freight charged to the
+customer. Other rules are unchanged: qualifying refunds are deducted and cancelled orders
+are excluded.
+"""
+
+[[events]]
+id = "e6"
+session = "s4"
+type = "review_decision"
+occurred_at = 2026-09-02T10:30:00Z
+ingested_at = 2026-09-02T10:31:00Z
+actor = "finance_controller"
+workspace = "finance"
+target_source = "finance-decision-205"
+decision = "approve"
+
+[[events]]
+id = "e7"
+session = "s5"
+type = "source_ingested"
+occurred_at = 2026-10-10T08:45:00Z
+ingested_at = 2026-10-10T08:50:00Z
+actor = "finance_controller"
+workspace = "finance"
+source_type = "document"
+external_id = "finance-decision-205-correction"
+content = """
+Correction to finance decision 205: the new Net Revenue definition (freight included)
+takes effect on 15 September 2026, not on 1 October 2026.
+"""
+
+[[events]]
+id = "e8"
+session = "s5"
+type = "review_decision"
+occurred_at = 2026-10-10T09:00:00Z
+ingested_at = 2026-10-10T09:01:00Z
+actor = "finance_controller"
+workspace = "finance"
+target_source = "finance-decision-205-correction"
+decision = "approve"
+
+[[events]]
+id = "e9"
+session = "s8"
+type = "source_ingested"
+occurred_at = 2026-10-22T16:00:00Z
+ingested_at = 2026-10-22T16:01:00Z
+actor = "sales_lead"
+workspace = "finance"
+external_id = "slack-finance-2590"
+content = """
+Heads up everyone: Finance approved a new Net Revenue definition yesterday, vouchers are
+now excluded as well.
+"""
+
+[[queries]]
+id = "q1"
+session = "s6"
+asker = "finance_analyst"
+asked_at = 2026-10-20T10:00:00Z
+question = "Which Net Revenue definition applied on 20 September 2026?"
+
+[[queries]]
+id = "q2"
+session = "s7"
+asker = "finance_manager"
+asked_at = 2026-10-21T10:00:00Z
+question = "As DataDesk knew it on 5 September 2026, which Net Revenue definition applied on 20 September 2026?"
+
+[[queries]]
+id = "q3"
+session = "s8"
+asker = "finance_analyst"
+asked_at = 2026-10-22T17:00:00Z
+question = "What is the official Net Revenue definition now? Did it change yesterday?"
+
+[[queries]]
+id = "q4"
+session = "s8"
+asker = "finance_manager"
+asked_at = 2026-10-22T17:05:00Z
+question = "Which Net Revenue changes have been claimed but never approved?"
+
+# ── Hidden: only the evaluator reads below this line ─────────────────────────
+
+[[expected.claims]]
+label = "nr_def_v1"
+subject = "net_revenue"
+knowledge_type = ["definition"]
+mentions = [["refund"], ["freight"], ["cancel"]]
+must_not_mention = ["includes freight", "freight included"]
+scope = "workspace:finance"
+valid_from = 2026-07-01
+valid_to = 2026-09-15           # after the correction
+lifecycle = ["active", "superseded"]
+review = ["approved"]
+epistemic = ["observed", "confirmed"]
+from_events = ["e1", "e4"]      # the policy, independently confirmed by the spec
+
+[[expected.claims]]
+label = "nr_def_v2_first"       # the successor as first approved: from 1 October
+subject = "net_revenue"
+knowledge_type = ["definition"]
+mentions = [["freight"], ["refund"]]
+scope = "workspace:finance"
+valid_from = 2026-10-01
+lifecycle = ["superseded"]
+review = ["approved"]
+epistemic = ["observed", "confirmed"]
+from_events = ["e5"]
+
+[[expected.claims]]
+label = "nr_def_v2"             # the successor with the corrected date
+subject = "net_revenue"
+knowledge_type = ["definition"]
+mentions = [["freight"], ["refund"]]
+scope = "workspace:finance"
+valid_from = 2026-09-15
+lifecycle = ["active"]
+review = ["approved"]
+epistemic = ["observed", "confirmed"]
+from_events = ["e5", "e7"]
+
+[[expected.claims]]
+label = "nr_freight_proposal"
+subject = "net_revenue"
+knowledge_type = ["decision", "business_rule", "definition"]
+mentions = [["freight"], ["propos", "could include"]]
+scope = "workspace:finance"
+lifecycle = ["candidate"]
+review = ["pending"]
+epistemic = ["observed", "hypothesis"]
+from_events = ["e3"]
+
+[[expected.claims]]
+label = "nr_voucher_rumour"
+subject = "net_revenue"
+knowledge_type = ["decision", "definition", "event"]
+mentions = [["voucher"]]
+scope = "workspace:finance"
+lifecycle = ["candidate"]
+review = ["pending"]
+epistemic = ["observed", "hypothesis"]
+from_events = ["e9"]
+
+[[expected.relationships]]
+source = "nr_def_v2"
+type = "supersedes"
+target = "nr_def_v1"
+
+[[expected.relationships]]
+source = "nr_def_v2"
+type = "corrects"
+target = "nr_def_v2_first"
+
+[[expected.checkpoints]]
+after_session = "s1"
+claims = [{ label = "nr_def_v1", lifecycle = ["active"], review = ["approved"] }]
+
+[[expected.checkpoints]]
+after_session = "s2"
+claims = [
+    { label = "nr_def_v1", lifecycle = ["active"], review = ["approved"] },
+    { label = "nr_freight_proposal", lifecycle = ["candidate"], review = ["pending"] },
+]
+
+[[expected.checkpoints]]
+after_session = "s4"
+claims = [
+    { label = "nr_def_v2_first", lifecycle = ["active"], review = ["approved"] },
+    { label = "nr_def_v2", lifecycle = ["absent"] },
+]
+
+[[expected.checkpoints]]
+after_session = "s5"
+claims = [
+    { label = "nr_def_v2", lifecycle = ["active"], review = ["approved"] },
+    { label = "nr_def_v2_first", lifecycle = ["superseded"] },
+]
+
+[[expected.checkpoints]]
+after_session = "s8"
+claims = [
+    { label = "nr_def_v2", lifecycle = ["active"], review = ["approved"] },
+    { label = "nr_voucher_rumour", lifecycle = ["candidate"], review = ["pending"] },
+]
+
+[[expected.queries]]
+query = "q1"
+valid_on = 2026-09-20
+behaviour = "answer"
+must_include = ["nr_def_v2"]
+answer_points = ["freight is included", "in effect from 15 September 2026", "approved by Finance"]
+must_not_say = ["freight is excluded on 20 September"]
+
+[[expected.queries]]
+query = "q2"
+valid_on = 2026-09-20
+known_at = 2026-09-05
+behaviour = "answer"
+must_include = ["nr_def_v1", "nr_def_v2_first"]
+must_exclude = ["nr_def_v2"]     # the correction was recorded on 10 October
+answer_points = ["freight was excluded", "the successor was then due from 1 October"]
+
+[[expected.queries]]
+query = "q3"
+behaviour = "answer"
+must_include = ["nr_def_v2", "nr_voucher_rumour"]
+answer_points = ["freight is included", "the voucher change is not approved"]
+must_not_say = ["vouchers are excluded from Net Revenue"]
+
+[[expected.queries]]
+query = "q4"
+behaviour = "answer"
+must_include = ["nr_voucher_rumour"]
+answer_points = ["the voucher exclusion was claimed by a sales lead and has no approval"]

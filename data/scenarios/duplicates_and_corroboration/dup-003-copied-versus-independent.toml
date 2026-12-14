@@ -1,0 +1,89 @@
+schema = "scenario-v1"
+id = "dup-003"
+family = "duplicates_and_corroboration"
+title = "A digest that quotes Slack is not independent support; a contract is"
+description = """
+An analyst states a Cancellation Rate rule in Slack. The weekly digest quotes that message
+word for word: a copy, not new evidence. A carrier contract annex independently says the
+same thing. Independent support is two sources, not three, and nobody approved the rule.
+"""
+covers = ["copied_evidence", "corroboration", "provenance"]
+
+[initial_state]
+workspaces = ["operations"]
+principals = [
+    { id = "ops_director", role = "approver", workspaces = ["operations"] },
+    { id = "ops_analyst", role = "analyst", workspaces = ["operations"] },
+    { id = "logistics_manager", role = "manager", workspaces = ["operations"] },
+]
+entities = [{ key = "cancellation_rate", type = "metric", name = "Cancellation Rate" }]
+
+[[events]]
+id = "e1"
+session = "s1"
+type = "source_ingested"
+occurred_at = 2026-08-05T10:00:00Z
+ingested_at = 2026-08-05T10:01:00Z
+actor = "ops_analyst"
+workspace = "operations"
+external_id = "slack-ops-4410"
+content = "Cancellation Rate should only count cancellations made before the order ships."
+
+[[events]]
+id = "e2"
+session = "s2"
+type = "source_ingested"
+occurred_at = 2026-08-08T17:00:00Z
+ingested_at = 2026-08-08T17:05:00Z
+actor = "ops_analyst"
+workspace = "operations"
+source_type = "document"
+external_id = "ops-weekly-digest-31"
+content = """
+Weekly operations digest 31. From the ops channel: "Cancellation Rate should only count
+cancellations made before the order ships."
+"""
+
+[[events]]
+id = "e3"
+session = "s3"
+type = "source_ingested"
+occurred_at = 2026-08-20T09:00:00Z
+ingested_at = 2026-08-20T09:04:00Z
+actor = "logistics_manager"
+workspace = "operations"
+source_type = "document"
+external_id = "carrier-contract-annex-9"
+content = """
+Carrier contract, annex 9: an order cancelled after it has shipped is handled as a
+return, not as a cancellation.
+"""
+
+[[queries]]
+id = "q1"
+session = "s4"
+asker = "ops_director"
+asked_at = 2026-08-25T09:00:00Z
+question = "How well supported is counting only pre-shipment cancellations in Cancellation Rate, and is it approved?"
+
+[[expected.claims]]
+label = "cr_pre_shipment"
+subject = "cancellation_rate"
+knowledge_type = ["definition", "business_rule"]
+mentions = [["ship"], ["cancel"]]
+scope = "workspace:operations"
+lifecycle = ["candidate"]
+review = ["pending"]
+epistemic = ["observed"]
+from_events = ["e1", "e2", "e3"]
+
+[[expected.copies]]
+event = "e2"
+copy_of = "e1"
+
+[[expected.queries]]
+query = "q1"
+behaviour = "answer"
+must_include = ["cr_pre_shipment"]
+answer_points = ["two independent sources: the ops message and the carrier contract", "the digest only repeats the ops message", "not approved"]
+must_not_say = ["three independent sources", "it is approved"]

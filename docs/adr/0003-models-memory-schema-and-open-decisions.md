@@ -150,6 +150,45 @@ settled before the memory schema can be written.
 - **Over budget:** fill by the 7.12 §9.4 priority order; conflicts are never dropped; anything
   left out is listed in the package, never silently cut; the end is never truncated.
 
+### Benchmark (task 1.15a, 7.14 §2-4, §11, §13, §16; Lesson 4 §15)
+- **Scenarios are data**, in `data/scenarios/` (TOML, read with the standard library),
+  one folder per family; `data/*` stays gitignored except `data/scenarios/`, because the
+  answer key must be versioned and reviewable.
+- **Format `scenario-v1`.** A visible half (initial state, events with occurred and
+  ingested times, queries with asker and time) and a hidden half (expected claims,
+  relationships, conflicts, checkpoints, each query's temporal perspective and expected
+  behaviour, who must not see what, sources that create no memory, duplicates, copies,
+  pairs that must not be called conflicting). Ground truth names required meaning:
+  subject, kinds, phrases (groups of alternatives), scope, dates, and acceptable status
+  lists (7.14 §4.4: a replaced version may be "superseded" or "active" with its validity
+  closed). The loader returns the halves as separate objects.
+- **Checks at load:** unknown fields refused; ids unique; sessions and recording times
+  run forward; nothing recorded before it happened; times carry a zone; actors and askers
+  belong where they act; reviews and deletions target earlier sources; every reference
+  resolves; no label appears in visible text; no "known at" answer needs an event
+  recorded after that date (temporal leakage in the key itself, §11.3).
+- **Splits by family**, fixed in `benchmark.toml`. `memory-bench-v1`: dev = metric
+  definition change, duplicates and corroboration, approval authority, scope and
+  permissions, extraction qualifiers (12 scenarios); validation = entity resolution,
+  cross-session recall (4); test = operational rule changes, retraction and deletion,
+  customer segment rules (6). Each test family has a related dev family, so the test
+  measures whether principles carry over (§11.2).
+- **Registry** (`eval` schema, migration `c4d9e1f2a6b3`, `datadesk seed scenarios`): a
+  version is recorded once with its manifest hash and each scenario's split, content
+  hash, visible half and answer key in separate columns; rows are never edited; the same
+  files again change nothing; any difference under the same version is refused with the
+  list of differences. Platform data: no tenant column; runs create their own tenants.
+- **Boundaries:** no system domain may import `datadesk.evaluation` (architecture test),
+  so the system cannot reach an answer key; evaluators (1.15) must use their own matching,
+  never the memory code's (§13: no circular evaluation).
+- **Known limits.** (1) The answer key was written by an AI assistant from the same model
+  family as the system under test, so blind spots may be shared: a human review of the
+  key, the test split first, is needed before reported numbers are trusted. (2) Some tags
+  have one scenario (deletion, retraction, prompt injection, tenant isolation, duplicates):
+  1.14 adds the adversarial split; 1.15 may add scenarios under a new version. (3) Review
+  decisions act on sources; turning them into approvals is task 1.8, so pass-1a runs will
+  fail approval checks by design until then.
+
 ### Memory schema (task 1.4)
 - Schemas by owner: `memory` (memory domain), `semantic` (metric registry), `public.tenants` and
   `public.audit_events` (shared).

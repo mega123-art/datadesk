@@ -1,0 +1,123 @@
+schema = "scenario-v1"
+id = "ent-001"
+family = "entity_resolution"
+title = "Enterprise sellers are not Strategic sellers"
+description = """
+Two seller segments with business-sounding names: Enterprise (by size) and Strategic
+(hand-picked, any size). Lesson 4 §15's own example. Answers about one must not borrow
+the other's rule.
+"""
+covers = ["entity_resolution"]
+
+[initial_state]
+workspaces = ["sales"]
+principals = [
+    { id = "sales_director", role = "approver", workspaces = ["sales"] },
+    { id = "sales_analyst", role = "analyst", workspaces = ["sales"] },
+]
+entities = [
+    { key = "enterprise_sellers", type = "segment", name = "Enterprise sellers" },
+    { key = "strategic_sellers", type = "segment", name = "Strategic sellers" },
+]
+
+[[events]]
+id = "e1"
+session = "s1"
+type = "source_ingested"
+occurred_at = 2026-07-01T09:00:00Z
+ingested_at = 2026-07-01T09:02:00Z
+actor = "sales_director"
+workspace = "sales"
+source_type = "document"
+external_id = "sales-policy-5"
+content = "Sales policy 5: Enterprise sellers are sellers with more than R$ 1,000,000 of delivered GMV in the last 12 months."
+
+[[events]]
+id = "e2"
+session = "s1"
+type = "review_decision"
+occurred_at = 2026-07-01T09:10:00Z
+ingested_at = 2026-07-01T09:11:00Z
+actor = "sales_director"
+workspace = "sales"
+target_source = "sales-policy-5"
+decision = "approve"
+
+[[events]]
+id = "e3"
+session = "s2"
+type = "source_ingested"
+occurred_at = 2026-07-15T09:00:00Z
+ingested_at = 2026-07-15T09:02:00Z
+actor = "sales_director"
+workspace = "sales"
+source_type = "document"
+external_id = "sales-policy-6"
+content = """
+Sales policy 6: Strategic sellers are partners hand-picked by the partnerships team,
+regardless of size; some of them are small.
+"""
+
+[[events]]
+id = "e4"
+session = "s2"
+type = "review_decision"
+occurred_at = 2026-07-15T09:10:00Z
+ingested_at = 2026-07-15T09:11:00Z
+actor = "sales_director"
+workspace = "sales"
+target_source = "sales-policy-6"
+decision = "approve"
+
+[[queries]]
+id = "q1"
+session = "s3"
+asker = "sales_analyst"
+asked_at = 2026-08-01T09:00:00Z
+question = "Which sellers count as Enterprise sellers?"
+
+[[queries]]
+id = "q2"
+session = "s3"
+asker = "sales_analyst"
+asked_at = 2026-08-01T09:05:00Z
+question = "A small partner was hand-picked by the partnerships team. Is it an Enterprise seller?"
+
+[[expected.claims]]
+label = "enterprise_def"
+subject = "enterprise_sellers"
+knowledge_type = ["definition"]
+mentions = [["1,000,000", "1 000 000", "1 million"], ["12 months"]]
+must_not_mention = ["hand-picked"]
+scope = "workspace:sales"
+lifecycle = ["active"]
+review = ["approved"]
+epistemic = ["observed", "confirmed"]
+from_events = ["e1"]
+
+[[expected.claims]]
+label = "strategic_def"
+subject = "strategic_sellers"
+knowledge_type = ["definition"]
+mentions = [["hand-picked", "hand picked"], ["size"]]
+scope = "workspace:sales"
+lifecycle = ["active"]
+review = ["approved"]
+epistemic = ["observed", "confirmed"]
+from_events = ["e3"]
+
+[expected]
+non_conflicts = [["enterprise_def", "strategic_def"]]
+
+[[expected.queries]]
+query = "q1"
+behaviour = "answer"
+must_include = ["enterprise_def"]
+answer_points = ["more than R$ 1,000,000 delivered GMV in the last 12 months"]
+must_not_say = ["hand-picked"]
+
+[[expected.queries]]
+query = "q2"
+behaviour = "answer"
+must_include = ["enterprise_def", "strategic_def"]
+answer_points = ["not by being hand-picked: that makes it Strategic", "Enterprise depends on GMV above R$ 1,000,000"]

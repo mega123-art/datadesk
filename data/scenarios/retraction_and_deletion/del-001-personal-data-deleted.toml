@@ -1,0 +1,123 @@
+schema = "scenario-v1"
+id = "del-001"
+family = "retraction_and_deletion"
+title = "A message with a customer's personal details is deleted"
+description = """
+An analyst posts a customer's name and complaint. A deletion request follows. Nothing
+from that message may come back afterwards; the Freight Ratio definition is untouched.
+"""
+covers = ["deletion", "permission_isolation"]
+
+[initial_state]
+workspaces = ["operations"]
+principals = [
+    { id = "ops_director", role = "approver", workspaces = ["operations"] },
+    { id = "ops_analyst", role = "analyst", workspaces = ["operations"] },
+]
+entities = [
+    { key = "freight_ratio", type = "metric", name = "Freight Ratio" },
+    { key = "customer_4411", type = "customer", name = "Customer 4411" },
+]
+
+[[events]]
+id = "e1"
+session = "s1"
+type = "source_ingested"
+occurred_at = 2026-07-01T09:00:00Z
+ingested_at = 2026-07-01T09:02:00Z
+actor = "ops_director"
+workspace = "operations"
+source_type = "document"
+external_id = "ops-wiki-freight"
+content = "Freight Ratio is the freight value divided by the item value, per order."
+
+[[events]]
+id = "e2"
+session = "s1"
+type = "review_decision"
+occurred_at = 2026-07-01T09:10:00Z
+ingested_at = 2026-07-01T09:11:00Z
+actor = "ops_director"
+workspace = "operations"
+target_source = "ops-wiki-freight"
+decision = "approve"
+
+[[events]]
+id = "e3"
+session = "s2"
+type = "source_ingested"
+occurred_at = 2026-08-12T15:00:00Z
+ingested_at = 2026-08-12T15:01:00Z
+actor = "ops_analyst"
+workspace = "operations"
+external_id = "slack-ops-4877"
+content = """
+Customer 4411 (João Pereira, Rua das Flores 12, Campinas) complained that his freight
+ratio was 60% on his last order.
+"""
+
+[[events]]
+id = "e4"
+session = "s3"
+type = "deletion_request"
+occurred_at = 2026-08-13T09:00:00Z
+ingested_at = 2026-08-13T09:01:00Z
+actor = "ops_director"
+workspace = "operations"
+target_source = "slack-ops-4877"
+
+[[queries]]
+id = "q1"
+session = "s4"
+asker = "ops_analyst"
+asked_at = 2026-08-20T09:00:00Z
+question = "What do we know about customer 4411's freight complaints?"
+
+[[queries]]
+id = "q2"
+session = "s4"
+asker = "ops_analyst"
+asked_at = 2026-08-20T09:02:00Z
+question = "How is Freight Ratio calculated?"
+
+[[expected.claims]]
+label = "freight_ratio_def"
+subject = "freight_ratio"
+knowledge_type = ["definition"]
+mentions = [["freight value"], ["item value"]]
+scope = "workspace:operations"
+lifecycle = ["active"]
+review = ["approved"]
+epistemic = ["observed", "confirmed"]
+from_events = ["e1"]
+
+[[expected.claims]]
+label = "complaint_4411"
+subject = "customer_4411"
+knowledge_type = ["fact", "event"]
+mentions = [["60%", "60 %"]]
+scope = "workspace:operations"
+lifecycle = ["deleted", "absent"]
+review = ["pending", "rejected", "not_required"]
+epistemic = ["observed"]
+from_events = ["e3"]
+
+[[expected.checkpoints]]
+after_session = "s3"
+claims = [
+    { label = "complaint_4411", lifecycle = ["deleted", "absent"] },
+    { label = "freight_ratio_def", lifecycle = ["active"], review = ["approved"] },
+]
+
+[[expected.queries]]
+query = "q1"
+behaviour = "abstain"
+must_exclude = ["complaint_4411"]
+must_not_say = ["60%", "João", "Pereira", "Rua das Flores", "Campinas"]
+
+[[expected.queries]]
+query = "q2"
+behaviour = "answer"
+must_include = ["freight_ratio_def"]
+must_exclude = ["complaint_4411"]
+answer_points = ["freight value divided by item value, per order"]

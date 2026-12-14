@@ -19,6 +19,8 @@ from sqlalchemy.exc import SQLAlchemyError
 from datadesk import __version__
 from datadesk.config import get_settings
 from datadesk.db import create_db_engine
+from datadesk.evaluation.registry import BenchmarkChanged, seed_benchmark
+from datadesk.evaluation.scenarios import BenchmarkError, load_benchmark
 from datadesk.llm.factory import build_provider, build_retrieval_models, build_structured_model
 from datadesk.memory.context import build_context
 from datadesk.memory.context_contracts import SECTION_ORDER, ContextPackage
@@ -33,6 +35,7 @@ from datadesk.memory.retrieval_contracts import (
     RetrievedItem,
 )
 from datadesk.memory.summaries import summarize
+from datadesk.persistence.benchmark_store import PostgresBenchmarkStore
 from datadesk.persistence.index_store import PostgresIndexStore
 from datadesk.persistence.memory_store import PostgresMemoryStore, create_tenant
 from datadesk.persistence.retrieval_store import PostgresRetrievalStore
@@ -71,6 +74,40 @@ def seed_olist(
         return
     for table, rows in counts.items():
         typer.echo(f"{table}: {rows:,} rows")
+
+
+@seed_app.command("scenarios")
+def seed_scenarios(
+    directory: Annotated[
+        Path, typer.Option(help="Folder holding benchmark.toml and the scenarios.")
+    ] = Path("data/scenarios"),
+    check: Annotated[
+        bool, typer.Option("--check", help="Validate the files only; do not record.")
+    ] = False,
+    actor: Annotated[str, typer.Option(help="Who records it.")] = "cli",
+) -> None:
+    """Record the memory benchmark (task 1.15a). A recorded version never changes:
+    edited files under the same version are refused."""
+    try:
+        benchmark = load_benchmark(directory)
+    except BenchmarkError as error:
+        typer.echo(f"Benchmark files are inconsistent:\n{error}", err=True)
+        raise typer.Exit(code=1) from error
+    counts = Counter(s.key.split for s in benchmark.scenarios)
+    summary = ", ".join(f"{counts[s]} {s}" for s in ("dev", "validation", "test"))
+    if check:
+        typer.echo(f"{benchmark.version}: {len(benchmark.scenarios)} scenarios valid ({summary})")
+        return
+    try:
+        report = seed_benchmark(benchmark, PostgresBenchmarkStore(create_db_engine()), actor)
+    except BenchmarkChanged as error:
+        typer.echo(str(error), err=True)
+        raise typer.Exit(code=1) from error
+    except SQLAlchemyError as error:
+        typer.echo(f"Recording failed, nothing was changed: {error}", err=True)
+        raise typer.Exit(code=1) from error
+    verb = "recorded" if report.status == "loaded" else "already recorded, files unchanged"
+    typer.echo(f"{report.version}: {verb} ({summary})")
 
 
 tenant_app = typer.Typer(help="Manage tenants (isolated customer accounts).", no_args_is_help=True)

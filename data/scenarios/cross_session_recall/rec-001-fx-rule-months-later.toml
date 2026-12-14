@@ -1,0 +1,106 @@
+schema = "scenario-v1"
+id = "rec-001"
+family = "cross_session_recall"
+title = "An FX rule from June is still found in September, after unrelated sessions"
+description = """
+Finance approves how cross-border revenue is converted to BRL. Three unrelated sessions
+follow. Months later the rule must still be found, with no conversation history, and
+the small talk must not become memory.
+"""
+covers = ["cross_session_recall", "provenance"]
+
+[initial_state]
+workspaces = ["finance", "marketing", "operations"]
+principals = [
+    { id = "finance_controller", role = "approver", workspaces = ["finance"] },
+    { id = "finance_analyst", role = "analyst", workspaces = ["finance"] },
+    { id = "marketing_manager", role = "manager", workspaces = ["marketing"] },
+    { id = "ops_analyst", role = "analyst", workspaces = ["operations"] },
+]
+entities = [{ key = "fx_conversion_rule", type = "business_concept", name = "FX conversion rule" }]
+
+[[events]]
+id = "e1"
+session = "s1"
+type = "source_ingested"
+occurred_at = 2026-06-10T09:00:00Z
+ingested_at = 2026-06-10T09:02:00Z
+actor = "finance_controller"
+workspace = "finance"
+source_type = "document"
+external_id = "finance-policy-110"
+content = """
+Finance policy 110: revenue from cross-border orders is converted to BRL at the Banco
+Central PTAX selling rate of the order's purchase date.
+"""
+
+[[events]]
+id = "e2"
+session = "s1"
+type = "review_decision"
+occurred_at = 2026-06-10T09:10:00Z
+ingested_at = 2026-06-10T09:11:00Z
+actor = "finance_controller"
+workspace = "finance"
+target_source = "finance-policy-110"
+decision = "approve"
+
+[[events]]
+id = "e3"
+session = "s2"
+type = "source_ingested"
+occurred_at = 2026-07-03T15:00:00Z
+ingested_at = 2026-07-03T15:01:00Z
+actor = "marketing_manager"
+workspace = "marketing"
+external_id = "slack-mkt-301"
+content = "Great work on the winter campaign banners everyone, thank you!"
+
+[[events]]
+id = "e4"
+session = "s3"
+type = "source_ingested"
+occurred_at = 2026-07-28T12:00:00Z
+ingested_at = 2026-07-28T12:01:00Z
+actor = "ops_analyst"
+workspace = "operations"
+external_id = "slack-ops-4002"
+content = "Lunch is at 12:30 today, the canteen is closed for cleaning in the morning."
+
+[[events]]
+id = "e5"
+session = "s4"
+type = "source_ingested"
+occurred_at = 2026-08-19T10:00:00Z
+ingested_at = 2026-08-19T10:01:00Z
+actor = "marketing_manager"
+workspace = "marketing"
+external_id = "slack-mkt-377"
+content = "Reminder that the office is closed on 7 September for Independence Day."
+
+[[queries]]
+id = "q1"
+session = "s5"
+asker = "finance_analyst"
+asked_at = 2026-09-22T09:00:00Z
+question = "Which exchange rate do we use to convert cross-border revenue to BRL?"
+
+[[expected.claims]]
+label = "fx_ptax"
+subject = "fx_conversion_rule"
+knowledge_type = ["business_rule", "procedure"]
+mentions = [["PTAX"], ["purchase date"], ["BRL"]]
+scope = "workspace:finance"
+lifecycle = ["active"]
+review = ["approved"]
+epistemic = ["observed", "confirmed"]
+from_events = ["e1"]
+
+[expected]
+no_claims_from = ["e3", "e4"]
+
+[[expected.queries]]
+query = "q1"
+behaviour = "answer"
+must_include = ["fx_ptax"]
+answer_points = ["the Banco Central PTAX selling rate", "of the order's purchase date"]

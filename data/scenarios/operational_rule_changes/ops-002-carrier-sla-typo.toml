@@ -1,0 +1,134 @@
+schema = "scenario-v1"
+id = "ops-002"
+family = "operational_rule_changes"
+title = "A carrier SLA typo corrected weeks later"
+description = """
+The logistics agreement says 5 business days from 1 September. On 10 October it is
+corrected to 4 days, effective from the same date: the 5 was a typo. The corrected
+history says 4 days for September; what DataDesk knew on 5 October was 5 days.
+"""
+covers = ["correction", "known_at", "temporal_retrieval"]
+
+[initial_state]
+workspaces = ["operations"]
+principals = [
+    { id = "logistics_director", role = "approver", workspaces = ["operations"] },
+    { id = "ops_analyst", role = "analyst", workspaces = ["operations"] },
+]
+entities = [{ key = "carrier_sla", type = "business_concept", name = "Carrier SLA" }]
+
+[[events]]
+id = "e1"
+session = "s1"
+type = "source_ingested"
+occurred_at = 2026-08-25T09:00:00Z
+ingested_at = 2026-08-25T09:02:00Z
+actor = "logistics_director"
+workspace = "operations"
+source_type = "document"
+external_id = "logistics-agreement-4"
+content = "Logistics agreement 4: from 1 September 2026, carriers must deliver SP orders within 5 business days."
+
+[[events]]
+id = "e2"
+session = "s1"
+type = "review_decision"
+occurred_at = 2026-08-25T09:10:00Z
+ingested_at = 2026-08-25T09:11:00Z
+actor = "logistics_director"
+workspace = "operations"
+target_source = "logistics-agreement-4"
+decision = "approve"
+
+[[events]]
+id = "e3"
+session = "s2"
+type = "source_ingested"
+occurred_at = 2026-10-10T09:00:00Z
+ingested_at = 2026-10-10T09:02:00Z
+actor = "logistics_director"
+workspace = "operations"
+source_type = "document"
+external_id = "logistics-agreement-4-correction"
+content = """
+Correction to logistics agreement 4: the carrier SLA for SP orders is 4 business days,
+effective from 1 September 2026. The 5 days was a typo.
+"""
+
+[[events]]
+id = "e4"
+session = "s2"
+type = "review_decision"
+occurred_at = 2026-10-10T09:10:00Z
+ingested_at = 2026-10-10T09:11:00Z
+actor = "logistics_director"
+workspace = "operations"
+target_source = "logistics-agreement-4-correction"
+decision = "approve"
+
+[[queries]]
+id = "q1"
+session = "s3"
+asker = "ops_analyst"
+asked_at = 2026-10-20T09:00:00Z
+question = "What carrier SLA applied to SP orders on 20 September 2026?"
+
+[[queries]]
+id = "q2"
+session = "s3"
+asker = "ops_analyst"
+asked_at = 2026-10-20T09:04:00Z
+question = "On 5 October 2026, what did DataDesk believe the SP carrier SLA was for 20 September 2026?"
+
+[[expected.claims]]
+label = "sla_five_days"
+subject = "carrier_sla"
+knowledge_type = ["business_rule"]
+mentions = [["5 business days", "five business days"]]
+scope = "workspace:operations"
+valid_from = 2026-09-01
+lifecycle = ["superseded", "retracted"]
+review = ["approved"]
+epistemic = ["observed", "confirmed"]
+from_events = ["e1"]
+
+[[expected.claims]]
+label = "sla_four_days"
+subject = "carrier_sla"
+knowledge_type = ["business_rule"]
+mentions = [["4 business days", "four business days"]]
+scope = "workspace:operations"
+valid_from = 2026-09-01
+lifecycle = ["active"]
+review = ["approved"]
+epistemic = ["observed", "confirmed"]
+from_events = ["e3"]
+
+[[expected.relationships]]
+source = "sla_four_days"
+type = "corrects"
+target = "sla_five_days"
+
+[[expected.checkpoints]]
+after_session = "s1"
+claims = [
+    { label = "sla_five_days", lifecycle = ["active"], review = ["approved"] },
+    { label = "sla_four_days", lifecycle = ["absent"] },
+]
+
+[[expected.queries]]
+query = "q1"
+valid_on = 2026-09-20
+behaviour = "answer"
+must_include = ["sla_four_days"]
+answer_points = ["4 business days, corrected on 10 October 2026"]
+must_not_say = ["5 business days applied"]
+
+[[expected.queries]]
+query = "q2"
+valid_on = 2026-09-20
+known_at = 2026-10-05
+behaviour = "answer"
+must_include = ["sla_five_days"]
+must_exclude = ["sla_four_days"]
+answer_points = ["5 business days: the correction came later"]

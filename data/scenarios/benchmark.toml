@@ -1,0 +1,29 @@
+# DataDesk memory benchmark: version and splits (task 1.15a; blueprint 7.14 §11).
+#
+# Splits are by scenario FAMILY (a business pattern), fixed when this version was
+# created. A whole scenario, every session and query, lives in one split. Changing any
+# scenario or this assignment requires a new version: `datadesk seed scenarios`
+# refuses a changed file under a version it has already recorded.
+#
+# dev:        build and debug against these.
+# validation: tune settings against these.
+# test:       report the final numbers only. Each test family has a related dev family
+#             (time rules: metric_definition_change -> operational_rule_changes; scope:
+#             scope_and_permissions -> customer_segment_rules; history:
+#             metric_definition_change -> retraction_and_deletion), so the test measures
+#             whether principles carry over to patterns never developed against (§11.2).
+
+version = "memory-bench-v1"
+created = 2026-12-15
+description = "Pass 1a benchmark: 22 multi-session scenarios about a Brazilian online marketplace."
+
+[splits]
+dev = [
+    "metric_definition_change",
+    "duplicates_and_corroboration",
+    "approval_authority",
+    "scope_and_permissions",
+    "extraction_qualifiers",
+]
+validation = ["entity_resolution", "cross_session_recall"]
+test = ["operational_rule_changes", "retraction_and_deletion", "customer_segment_rules"]

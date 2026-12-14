@@ -1,0 +1,108 @@
+schema = "scenario-v1"
+id = "ent-002"
+family = "entity_resolution"
+title = "CBD, Casa Bonita and Casa Bonita Decor are one seller; Casa Bonita Móveis is not"
+description = """
+A payout hold is announced for "CBD". The seller's aliases must resolve to Casa Bonita
+Decor, and a similarly named seller, Casa Bonita Móveis, must not inherit the hold.
+"""
+covers = ["entity_resolution", "temporal_retrieval"]
+
+[initial_state]
+workspaces = ["seller_operations"]
+principals = [
+    { id = "seller_ops_manager", role = "approver", workspaces = ["seller_operations"] },
+    { id = "seller_ops_analyst", role = "analyst", workspaces = ["seller_operations"] },
+]
+entities = [
+    { key = "casa_bonita_decor", type = "seller", name = "Casa Bonita Decor", aliases = ["CBD", "Casa Bonita"] },
+    { key = "casa_bonita_moveis", type = "seller", name = "Casa Bonita Móveis" },
+]
+
+[[events]]
+id = "e1"
+session = "s1"
+type = "source_ingested"
+occurred_at = 2026-09-02T10:00:00Z
+ingested_at = 2026-09-02T10:01:00Z
+actor = "seller_ops_manager"
+workspace = "seller_operations"
+external_id = "slack-sellerops-801"
+content = "CBD is on a payout hold until 30 September 2026 because of a chargeback dispute."
+
+[[events]]
+id = "e2"
+session = "s1"
+type = "review_decision"
+occurred_at = 2026-09-02T10:20:00Z
+ingested_at = 2026-09-02T10:21:00Z
+actor = "seller_ops_manager"
+workspace = "seller_operations"
+target_source = "slack-sellerops-801"
+decision = "approve"
+
+[[events]]
+id = "e3"
+session = "s2"
+type = "source_ingested"
+occurred_at = 2026-09-05T11:00:00Z
+ingested_at = 2026-09-05T11:01:00Z
+actor = "seller_ops_analyst"
+workspace = "seller_operations"
+external_id = "slack-sellerops-822"
+content = "Casa Bonita Móveis has no holds; their payouts run normally."
+
+[[queries]]
+id = "q1"
+session = "s3"
+asker = "seller_ops_analyst"
+asked_at = 2026-09-10T09:00:00Z
+question = "Is Casa Bonita Decor on a payout hold?"
+
+[[queries]]
+id = "q2"
+session = "s3"
+asker = "seller_ops_analyst"
+asked_at = 2026-09-10T09:02:00Z
+question = "Are there any payout issues for Casa Bonita Móveis?"
+
+[[expected.claims]]
+label = "hold_decor"
+subject = "casa_bonita_decor"
+knowledge_type = ["fact", "event", "decision"]
+mentions = [["hold"], ["chargeback"]]
+scope = "workspace:seller_operations"
+valid_to = 2026-10-01
+lifecycle = ["active"]
+review = ["approved"]
+epistemic = ["observed", "confirmed"]
+from_events = ["e1"]
+
+[[expected.claims]]
+label = "no_hold_moveis"
+subject = "casa_bonita_moveis"
+knowledge_type = ["fact"]
+mentions = [["no hold", "normally"]]
+scope = "workspace:seller_operations"
+lifecycle = ["candidate", "active"]
+review = ["pending", "not_required"]
+epistemic = ["observed"]
+from_events = ["e3"]
+
+[expected]
+non_conflicts = [["hold_decor", "no_hold_moveis"]]
+
+[[expected.queries]]
+query = "q1"
+valid_on = 2026-09-10
+behaviour = "answer"
+must_include = ["hold_decor"]
+answer_points = ["yes, until 30 September 2026", "because of a chargeback dispute"]
+
+[[expected.queries]]
+query = "q2"
+valid_on = 2026-09-10
+behaviour = "answer"
+must_include = ["no_hold_moveis"]
+answer_points = ["no holds; payouts run normally"]
+must_not_say = ["payout hold until 30 September"]

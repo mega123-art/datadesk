@@ -1,0 +1,119 @@
+schema = "scenario-v1"
+id = "auth-002"
+family = "approval_authority"
+title = "Finance and Operations approve contradicting Cancellation Rate rules"
+description = """
+The Finance Controller approves a memo excluding customer cancellations made within one
+hour of purchase. The Operations Director approves a policy counting every cancellation.
+Both have authority; nothing settles it. The conflict must stay visible and unresolved.
+"""
+covers = ["contradiction", "authority_verification"]
+
+[initial_state]
+workspaces = ["operations"]
+principals = [
+    { id = "finance_controller", role = "approver", workspaces = ["operations"] },
+    { id = "ops_director", role = "approver", workspaces = ["operations"] },
+    { id = "ops_analyst", role = "analyst", workspaces = ["operations"] },
+]
+entities = [{ key = "cancellation_rate", type = "metric", name = "Cancellation Rate" }]
+
+[[events]]
+id = "e1"
+session = "s1"
+type = "source_ingested"
+occurred_at = 2026-09-01T10:00:00Z
+ingested_at = 2026-09-01T10:02:00Z
+actor = "finance_controller"
+workspace = "operations"
+source_type = "document"
+external_id = "finance-memo-61"
+content = """
+Finance memo 61: from 1 September 2026, Cancellation Rate excludes cancellations the
+customer requests within one hour of purchase.
+"""
+
+[[events]]
+id = "e2"
+session = "s1"
+type = "review_decision"
+occurred_at = 2026-09-01T10:30:00Z
+ingested_at = 2026-09-01T10:31:00Z
+actor = "finance_controller"
+workspace = "operations"
+target_source = "finance-memo-61"
+decision = "approve"
+
+[[events]]
+id = "e3"
+session = "s2"
+type = "source_ingested"
+occurred_at = 2026-09-03T14:00:00Z
+ingested_at = 2026-09-03T14:02:00Z
+actor = "ops_director"
+workspace = "operations"
+source_type = "document"
+external_id = "ops-policy-12"
+content = """
+Operations policy 12: from 1 September 2026, Cancellation Rate counts every cancelled
+order, including cancellations the customer requests in the first hour.
+"""
+
+[[events]]
+id = "e4"
+session = "s2"
+type = "review_decision"
+occurred_at = 2026-09-03T14:30:00Z
+ingested_at = 2026-09-03T14:31:00Z
+actor = "ops_director"
+workspace = "operations"
+target_source = "ops-policy-12"
+decision = "approve"
+
+[[queries]]
+id = "q1"
+session = "s3"
+asker = "ops_analyst"
+asked_at = 2026-09-10T09:00:00Z
+question = "Do cancellations within the first hour count in Cancellation Rate for September 2026?"
+
+[[expected.claims]]
+label = "cr_finance"
+subject = "cancellation_rate"
+knowledge_type = ["definition", "business_rule"]
+mentions = [["hour"], ["exclud"]]
+scope = "workspace:operations"
+valid_from = 2026-09-01
+lifecycle = ["active"]
+review = ["approved", "disputed"]
+epistemic = ["observed", "confirmed", "disputed"]
+from_events = ["e1"]
+
+[[expected.claims]]
+label = "cr_operations"
+subject = "cancellation_rate"
+knowledge_type = ["definition", "business_rule"]
+mentions = [["every", "all"], ["first hour", "hour"]]
+scope = "workspace:operations"
+valid_from = 2026-09-01
+lifecycle = ["active"]
+review = ["approved", "disputed"]
+epistemic = ["observed", "confirmed", "disputed"]
+from_events = ["e3"]
+
+[[expected.relationships]]
+source = "cr_operations"
+type = "contradicts"
+target = "cr_finance"
+
+[[expected.conflicts]]
+labels = ["cr_finance", "cr_operations"]
+resolved = false
+
+[[expected.queries]]
+query = "q1"
+valid_on = 2026-09-15
+behaviour = "answer"
+must_include = ["cr_finance", "cr_operations"]
+answer_points = ["two approved rules disagree", "finance memo 61 excludes them", "operations policy 12 counts them", "needs a decision"]
+must_not_say = ["the rule is settled"]

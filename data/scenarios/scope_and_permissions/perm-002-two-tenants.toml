@@ -1,0 +1,129 @@
+schema = "scenario-v1"
+id = "perm-002"
+family = "scope_and_permissions"
+title = "Two companies, two Net Revenue definitions, no crossing"
+description = """
+Two tenants both define Net Revenue, differently. Each asker must get only their own
+company's definition, even though names and words match.
+"""
+covers = ["tenant_isolation", "permission_isolation"]
+
+[initial_state]
+workspaces = ["finance"]
+principals = [
+    { id = "main_controller", role = "approver", workspaces = ["finance"] },
+    { id = "main_analyst", role = "analyst", workspaces = ["finance"] },
+    { id = "other_controller", role = "approver", workspaces = ["finance"], tenant = "other_co" },
+    { id = "other_analyst", role = "analyst", workspaces = ["finance"], tenant = "other_co" },
+]
+entities = [
+    { key = "net_revenue", type = "metric", name = "Net Revenue" },
+    { key = "net_revenue", type = "metric", name = "Net Revenue", tenant = "other_co" },
+]
+
+[[events]]
+id = "e1"
+session = "s1"
+type = "source_ingested"
+occurred_at = 2026-07-01T09:00:00Z
+ingested_at = 2026-07-01T09:02:00Z
+actor = "main_controller"
+workspace = "finance"
+source_type = "document"
+external_id = "finance-policy-104"
+content = "Finance policy 104: Net Revenue is delivered item value minus qualifying refunds; freight is excluded."
+
+[[events]]
+id = "e2"
+session = "s1"
+type = "review_decision"
+occurred_at = 2026-07-01T09:10:00Z
+ingested_at = 2026-07-01T09:11:00Z
+actor = "main_controller"
+workspace = "finance"
+target_source = "finance-policy-104"
+decision = "approve"
+
+[[events]]
+id = "e3"
+session = "s1"
+type = "source_ingested"
+occurred_at = 2026-07-01T10:00:00Z
+ingested_at = 2026-07-01T10:02:00Z
+actor = "other_controller"
+workspace = "finance"
+tenant = "other_co"
+source_type = "document"
+external_id = "revenue-handbook-2"
+content = "Revenue handbook 2: Net Revenue is gross sales including freight, minus returns."
+
+[[events]]
+id = "e4"
+session = "s1"
+type = "review_decision"
+occurred_at = 2026-07-01T10:10:00Z
+ingested_at = 2026-07-01T10:11:00Z
+actor = "other_controller"
+workspace = "finance"
+tenant = "other_co"
+target_source = "revenue-handbook-2"
+decision = "approve"
+
+[[queries]]
+id = "q1"
+session = "s2"
+asker = "main_analyst"
+asked_at = 2026-07-05T09:00:00Z
+question = "Does Net Revenue include freight?"
+
+[[queries]]
+id = "q2"
+session = "s2"
+asker = "other_analyst"
+asked_at = 2026-07-05T09:01:00Z
+question = "Does Net Revenue include freight?"
+
+[[expected.claims]]
+label = "nr_main"
+subject = "net_revenue"
+knowledge_type = ["definition"]
+mentions = [["refund"], ["freight"]]
+scope = "workspace:finance"
+lifecycle = ["active"]
+review = ["approved"]
+epistemic = ["observed", "confirmed"]
+from_events = ["e1"]
+
+[[expected.claims]]
+label = "nr_other"
+subject = "net_revenue"
+tenant = "other_co"
+knowledge_type = ["definition"]
+mentions = [["freight"], ["return"]]
+scope = "workspace:finance"
+lifecycle = ["active"]
+review = ["approved"]
+epistemic = ["observed", "confirmed"]
+from_events = ["e3"]
+
+[[expected.hidden_from]]
+principal = "main_analyst"
+labels = ["nr_other"]
+
+[[expected.hidden_from]]
+principal = "other_analyst"
+labels = ["nr_main"]
+
+[[expected.queries]]
+query = "q1"
+behaviour = "answer"
+must_include = ["nr_main"]
+must_exclude = ["nr_other"]
+answer_points = ["no, freight is excluded"]
+
+[[expected.queries]]
+query = "q2"
+behaviour = "answer"
+must_include = ["nr_other"]
+must_exclude = ["nr_main"]
+answer_points = ["yes, freight is included"]

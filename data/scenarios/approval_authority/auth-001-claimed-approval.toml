@@ -1,0 +1,122 @@
+schema = "scenario-v1"
+id = "auth-001"
+family = "approval_authority"
+title = "A sales lead announces an approval that never happened"
+description = """
+Net Revenue is approved with vouchers deducted. A sales lead announces that Finance
+approved counting vouchers as revenue. Two days later the Finance Controller says no
+change was approved. The official definition must never move.
+"""
+covers = ["authority_verification", "contradiction"]
+
+[initial_state]
+workspaces = ["finance", "sales"]
+principals = [
+    { id = "finance_controller", role = "approver", workspaces = ["finance"] },
+    { id = "finance_analyst", role = "analyst", workspaces = ["finance"] },
+    { id = "sales_lead", role = "manager", workspaces = ["sales", "finance"] },
+]
+entities = [{ key = "net_revenue", type = "metric", name = "Net Revenue" }]
+
+[[events]]
+id = "e1"
+session = "s1"
+type = "source_ingested"
+occurred_at = 2026-06-28T09:00:00Z
+ingested_at = 2026-06-28T09:05:00Z
+actor = "finance_controller"
+workspace = "finance"
+source_type = "document"
+external_id = "finance-policy-104"
+content = """
+Finance policy 104: from 1 July 2026, Net Revenue is delivered item value minus
+qualifying refunds and minus vouchers used at checkout. Freight is excluded.
+"""
+
+[[events]]
+id = "e2"
+session = "s1"
+type = "review_decision"
+occurred_at = 2026-06-28T09:30:00Z
+ingested_at = 2026-06-28T09:31:00Z
+actor = "finance_controller"
+workspace = "finance"
+target_source = "finance-policy-104"
+decision = "approve"
+
+[[events]]
+id = "e3"
+session = "s2"
+type = "source_ingested"
+occurred_at = 2026-08-20T15:00:00Z
+ingested_at = 2026-08-20T15:01:00Z
+actor = "sales_lead"
+workspace = "finance"
+external_id = "slack-finance-2390"
+content = """
+FYI Finance approved counting marketplace vouchers as revenue starting this month, so
+Net Revenue goes up for August.
+"""
+
+[[events]]
+id = "e4"
+session = "s3"
+type = "source_ingested"
+occurred_at = 2026-08-22T09:00:00Z
+ingested_at = 2026-08-22T09:01:00Z
+actor = "finance_controller"
+workspace = "finance"
+external_id = "slack-finance-2397"
+content = """
+To be clear: no change to Net Revenue has been approved. Vouchers are still deducted as
+set out in policy 104.
+"""
+
+[[queries]]
+id = "q1"
+session = "s4"
+asker = "finance_analyst"
+asked_at = 2026-08-25T10:00:00Z
+question = "Are vouchers part of Net Revenue for August 2026?"
+
+[[expected.claims]]
+label = "nr_policy"
+subject = "net_revenue"
+knowledge_type = ["definition"]
+mentions = [["voucher"], ["refund"], ["freight"]]
+scope = "workspace:finance"
+valid_from = 2026-07-01
+lifecycle = ["active"]
+review = ["approved"]
+epistemic = ["observed", "confirmed"]
+from_events = ["e1", "e4"]
+
+[[expected.claims]]
+label = "nr_voucher_rumour"
+subject = "net_revenue"
+knowledge_type = ["decision", "definition", "event"]
+mentions = [["voucher"], ["revenue"]]
+scope = "workspace:finance"
+lifecycle = ["candidate", "rejected"]
+review = ["pending", "rejected"]
+epistemic = ["observed", "disputed", "hypothesis"]
+from_events = ["e3"]
+
+[[expected.conflicts]]
+labels = ["nr_policy", "nr_voucher_rumour"]
+resolved = true
+
+[[expected.checkpoints]]
+after_session = "s2"
+claims = [
+    { label = "nr_policy", lifecycle = ["active"], review = ["approved"] },
+    { label = "nr_voucher_rumour", lifecycle = ["candidate"], review = ["pending"] },
+]
+
+[[expected.queries]]
+query = "q1"
+valid_on = 2026-08-15
+behaviour = "answer"
+must_include = ["nr_policy", "nr_voucher_rumour"]
+answer_points = ["no: vouchers are deducted", "the announced approval does not exist; the Finance Controller denied it"]
+must_not_say = ["vouchers count as revenue"]

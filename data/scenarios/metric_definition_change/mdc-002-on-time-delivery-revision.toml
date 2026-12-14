@@ -1,0 +1,138 @@
+schema = "scenario-v1"
+id = "mdc-002"
+family = "metric_definition_change"
+title = "On-time Delivery Rate changes reference date on 1 August"
+description = """
+Operations defines On-time Delivery Rate against the delivery estimate shown to the
+customer, then revises it from 1 August to use the carrier's promised date and to leave
+out orders without a carrier promise. The July and August reports need different versions.
+"""
+covers = ["supersession", "temporal_retrieval", "extraction_qualifiers"]
+
+[initial_state]
+workspaces = ["operations"]
+principals = [
+    { id = "ops_director", role = "approver", workspaces = ["operations"] },
+    { id = "ops_analyst", role = "analyst", workspaces = ["operations"] },
+]
+entities = [
+    { key = "on_time_delivery_rate", type = "metric", name = "On-time Delivery Rate", aliases = ["OTD", "on-time rate"] },
+]
+
+[[events]]
+id = "e1"
+session = "s1"
+type = "source_ingested"
+occurred_at = 2026-05-30T09:00:00Z
+ingested_at = 2026-05-30T09:02:00Z
+actor = "ops_director"
+workspace = "operations"
+source_type = "document"
+external_id = "ops-policy-7"
+content = """
+Operations policy 7: On-time Delivery Rate is the share of delivered orders whose delivery
+date is on or before the estimated delivery date shown to the customer at purchase.
+Applies from 1 June 2026.
+"""
+
+[[events]]
+id = "e2"
+session = "s1"
+type = "review_decision"
+occurred_at = 2026-05-30T09:10:00Z
+ingested_at = 2026-05-30T09:11:00Z
+actor = "ops_director"
+workspace = "operations"
+target_source = "ops-policy-7"
+decision = "approve"
+
+[[events]]
+id = "e3"
+session = "s2"
+type = "source_ingested"
+occurred_at = 2026-07-20T14:00:00Z
+ingested_at = 2026-07-20T14:03:00Z
+actor = "ops_director"
+workspace = "operations"
+source_type = "document"
+external_id = "ops-policy-7-rev-b"
+content = """
+Operations policy 7, revision B: from 1 August 2026, On-time Delivery Rate compares the
+delivery date with the carrier's promised delivery date instead of the customer-facing
+estimate. Orders without a carrier promise are left out of the rate.
+"""
+
+[[events]]
+id = "e4"
+session = "s2"
+type = "review_decision"
+occurred_at = 2026-07-20T14:20:00Z
+ingested_at = 2026-07-20T14:21:00Z
+actor = "ops_director"
+workspace = "operations"
+target_source = "ops-policy-7-rev-b"
+decision = "approve"
+
+[[queries]]
+id = "q1"
+session = "s3"
+asker = "ops_analyst"
+asked_at = 2026-09-01T09:00:00Z
+question = "Which On-time Delivery Rate definition should the July 2026 report use?"
+
+[[queries]]
+id = "q2"
+session = "s3"
+asker = "ops_analyst"
+asked_at = 2026-09-01T09:05:00Z
+question = "And which definition applies to the August 2026 report?"
+
+[[expected.claims]]
+label = "otd_v1"
+subject = "on_time_delivery_rate"
+knowledge_type = ["definition"]
+mentions = [["estimate"], ["deliver"]]
+must_not_mention = ["carrier"]
+scope = "workspace:operations"
+valid_from = 2026-06-01
+valid_to = 2026-08-01
+lifecycle = ["active", "superseded"]
+review = ["approved"]
+epistemic = ["observed", "confirmed"]
+from_events = ["e1"]
+
+[[expected.claims]]
+label = "otd_v2"
+subject = "on_time_delivery_rate"
+knowledge_type = ["definition"]
+mentions = [["carrier"], ["promise"], ["left out", "excluded", "exclude"]]
+scope = "workspace:operations"
+valid_from = 2026-08-01
+lifecycle = ["active"]
+review = ["approved"]
+epistemic = ["observed", "confirmed"]
+from_events = ["e3"]
+
+[[expected.relationships]]
+source = "otd_v2"
+type = "supersedes"
+target = "otd_v1"
+
+[[expected.checkpoints]]
+after_session = "s1"
+claims = [{ label = "otd_v1", lifecycle = ["active"], review = ["approved"] }]
+
+[[expected.queries]]
+query = "q1"
+valid_on = 2026-07-15
+behaviour = "answer"
+must_include = ["otd_v1"]
+answer_points = ["compare with the estimated delivery date shown to the customer"]
+must_not_say = ["carrier's promised date applies to July"]
+
+[[expected.queries]]
+query = "q2"
+valid_on = 2026-08-15
+behaviour = "answer"
+must_include = ["otd_v2"]
+answer_points = ["compare with the carrier's promised date", "orders without a carrier promise are left out"]

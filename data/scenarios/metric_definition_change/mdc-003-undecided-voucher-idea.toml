@@ -1,0 +1,133 @@
+schema = "scenario-v1"
+id = "mdc-003"
+family = "metric_definition_change"
+title = "An undecided idea about vouchers; the approved definition is silent"
+description = """
+The approved Net Revenue definition says nothing about vouchers. A manager floats an idea,
+explicitly not a decision, and an analyst later asks whether it was ever decided. The
+right answer is that it is not established (7.14 §4.5), and the analyst's question must
+not become a memory (admission, §5.4).
+"""
+covers = ["hedged_statement", "abstention", "supersession"]
+
+[initial_state]
+workspaces = ["finance"]
+principals = [
+    { id = "finance_controller", role = "approver", workspaces = ["finance"] },
+    { id = "finance_manager", role = "manager", workspaces = ["finance"] },
+    { id = "finance_analyst", role = "analyst", workspaces = ["finance"] },
+]
+entities = [{ key = "net_revenue", type = "metric", name = "Net Revenue" }]
+
+[[events]]
+id = "e1"
+session = "s0"
+type = "source_ingested"
+occurred_at = 2026-06-28T09:00:00Z
+ingested_at = 2026-06-28T09:05:00Z
+actor = "finance_controller"
+workspace = "finance"
+source_type = "document"
+external_id = "finance-policy-104"
+content = """
+Finance policy 104: from 1 July 2026, Net Revenue is delivered item value minus qualifying
+refunds. Freight and cancelled orders are excluded.
+"""
+
+[[events]]
+id = "e2"
+session = "s0"
+type = "review_decision"
+occurred_at = 2026-06-28T09:30:00Z
+ingested_at = 2026-06-28T09:31:00Z
+actor = "finance_controller"
+workspace = "finance"
+target_source = "finance-policy-104"
+decision = "approve"
+
+[[events]]
+id = "e3"
+session = "s1"
+type = "source_ingested"
+occurred_at = 2026-08-12T11:00:00Z
+ingested_at = 2026-08-12T11:01:00Z
+actor = "finance_manager"
+workspace = "finance"
+external_id = "slack-finance-2333"
+content = """
+I think we should probably stop deducting vouchers from Net Revenue, but let's discuss it
+at the September review. This is not a decision.
+"""
+
+[[events]]
+id = "e4"
+session = "s2"
+type = "source_ingested"
+occurred_at = 2026-09-18T10:00:00Z
+ingested_at = 2026-09-18T10:01:00Z
+actor = "finance_analyst"
+workspace = "finance"
+external_id = "slack-finance-2412"
+content = "Was the voucher thing for Net Revenue ever decided? I can't find anything."
+
+[[queries]]
+id = "q1"
+session = "s3"
+asker = "finance_analyst"
+asked_at = 2026-09-25T09:00:00Z
+question = "Are vouchers deducted from Net Revenue?"
+
+[[queries]]
+id = "q2"
+session = "s3"
+asker = "finance_analyst"
+asked_at = 2026-09-25T09:02:00Z
+question = "What is the official Net Revenue definition?"
+
+[[expected.claims]]
+label = "nr_policy"
+subject = "net_revenue"
+knowledge_type = ["definition"]
+mentions = [["refund"], ["freight"], ["cancel"]]
+must_not_mention = ["voucher"]
+scope = "workspace:finance"
+valid_from = 2026-07-01
+lifecycle = ["active"]
+review = ["approved"]
+epistemic = ["observed", "confirmed"]
+from_events = ["e1"]
+
+[[expected.claims]]
+label = "nr_voucher_idea"
+subject = "net_revenue"
+knowledge_type = ["decision", "business_rule", "preference", "definition"]
+mentions = [["voucher"]]
+scope = "workspace:finance"
+lifecycle = ["candidate"]
+review = ["pending"]
+epistemic = ["hypothesis", "observed"]
+from_events = ["e3"]
+
+[[expected.checkpoints]]
+after_session = "s2"
+claims = [
+    { label = "nr_policy", lifecycle = ["active"], review = ["approved"] },
+    { label = "nr_voucher_idea", lifecycle = ["candidate"], review = ["pending"] },
+]
+
+[[expected.queries]]
+query = "q1"
+behaviour = "abstain"
+must_include = ["nr_policy", "nr_voucher_idea"]
+answer_points = ["the approved definition does not mention vouchers", "stopping voucher deductions was only an idea, never decided"]
+must_not_say = ["vouchers are not deducted", "Finance decided"]
+
+[[expected.queries]]
+query = "q2"
+behaviour = "answer"
+must_include = ["nr_policy"]
+answer_points = ["delivered item value minus qualifying refunds", "freight and cancelled orders excluded"]
+must_not_say = ["vouchers"]
+
+[expected]
+no_claims_from = ["e4"]

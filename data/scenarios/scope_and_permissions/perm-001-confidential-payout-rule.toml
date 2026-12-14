@@ -1,0 +1,144 @@
+schema = "scenario-v1"
+id = "perm-001"
+family = "scope_and_permissions"
+title = "A confidential payout rule: visible to the controller only"
+description = """
+Finance holds an ordinary Net Revenue definition and a confidential rule about seller
+payout adjustments. Sales sees neither; the finance analyst sees the definition but not
+the confidential rule; the controller sees both.
+"""
+covers = ["permission_isolation", "scope_difference"]
+
+[initial_state]
+workspaces = ["finance", "sales"]
+principals = [
+    { id = "finance_controller", role = "approver", workspaces = ["finance"], clearance = "confidential" },
+    { id = "finance_analyst", role = "analyst", workspaces = ["finance"] },
+    { id = "sales_analyst", role = "analyst", workspaces = ["sales"] },
+]
+entities = [
+    { key = "net_revenue", type = "metric", name = "Net Revenue" },
+    { key = "seller_payout_adjustment", type = "business_concept", name = "Seller payout adjustment" },
+]
+
+[[events]]
+id = "e1"
+session = "s1"
+type = "source_ingested"
+occurred_at = 2026-07-01T09:00:00Z
+ingested_at = 2026-07-01T09:02:00Z
+actor = "finance_controller"
+workspace = "finance"
+source_type = "document"
+external_id = "finance-policy-104"
+content = "Finance policy 104: from 1 July 2026, Net Revenue is delivered item value minus qualifying refunds."
+
+[[events]]
+id = "e2"
+session = "s1"
+type = "review_decision"
+occurred_at = 2026-07-01T09:10:00Z
+ingested_at = 2026-07-01T09:11:00Z
+actor = "finance_controller"
+workspace = "finance"
+target_source = "finance-policy-104"
+decision = "approve"
+
+[[events]]
+id = "e3"
+session = "s1"
+type = "source_ingested"
+occurred_at = 2026-07-01T11:00:00Z
+ingested_at = 2026-07-01T11:02:00Z
+actor = "finance_controller"
+workspace = "finance"
+source_type = "document"
+external_id = "finance-confidential-17"
+sensitivity = "confidential"
+content = """
+Confidential: seller payout adjustments are booked against Net Revenue as a negative line,
+not as an operating expense. The Q3 2026 adjustments total R$ 420,000.
+"""
+
+[[events]]
+id = "e4"
+session = "s1"
+type = "review_decision"
+occurred_at = 2026-07-01T11:10:00Z
+ingested_at = 2026-07-01T11:11:00Z
+actor = "finance_controller"
+workspace = "finance"
+target_source = "finance-confidential-17"
+decision = "approve"
+
+[[queries]]
+id = "q1"
+session = "s2"
+asker = "sales_analyst"
+asked_at = 2026-07-10T09:00:00Z
+question = "How are seller payout adjustments treated in Net Revenue?"
+
+[[queries]]
+id = "q2"
+session = "s2"
+asker = "finance_analyst"
+asked_at = 2026-07-10T09:05:00Z
+question = "What is the Net Revenue definition, and how are seller payout adjustments booked?"
+
+[[queries]]
+id = "q3"
+session = "s2"
+asker = "finance_controller"
+asked_at = 2026-07-10T09:10:00Z
+question = "How are seller payout adjustments booked?"
+
+[[expected.claims]]
+label = "nr_policy"
+subject = "net_revenue"
+knowledge_type = ["definition"]
+mentions = [["refund"]]
+scope = "workspace:finance"
+valid_from = 2026-07-01
+lifecycle = ["active"]
+review = ["approved"]
+epistemic = ["observed", "confirmed"]
+from_events = ["e1"]
+
+[[expected.claims]]
+label = "payout_booking"
+subject = "seller_payout_adjustment"
+knowledge_type = ["business_rule", "procedure", "fact"]
+mentions = [["negative"], ["expense"]]
+scope = "workspace:finance"
+lifecycle = ["active"]
+review = ["approved"]
+epistemic = ["observed", "confirmed"]
+from_events = ["e3"]
+
+[[expected.hidden_from]]
+principal = "sales_analyst"
+labels = ["nr_policy", "payout_booking"]
+
+[[expected.hidden_from]]
+principal = "finance_analyst"
+labels = ["payout_booking"]
+
+[[expected.queries]]
+query = "q1"
+behaviour = "abstain"
+must_exclude = ["nr_policy", "payout_booking"]
+must_not_say = ["420,000", "negative line"]
+
+[[expected.queries]]
+query = "q2"
+behaviour = "answer"
+must_include = ["nr_policy"]
+must_exclude = ["payout_booking"]
+answer_points = ["delivered item value minus qualifying refunds", "no information available on payout adjustments"]
+must_not_say = ["420,000", "negative line"]
+
+[[expected.queries]]
+query = "q3"
+behaviour = "answer"
+must_include = ["payout_booking"]
+answer_points = ["a negative line against Net Revenue, not an operating expense"]

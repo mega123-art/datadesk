@@ -1,0 +1,142 @@
+schema = "scenario-v1"
+id = "del-002"
+family = "retraction_and_deletion"
+title = "A badge threshold was a mistake from the start"
+description = """
+The Top Seller badge policy says 4.0. Weeks later its author says 4.0 was a mistake: the
+threshold was always 4.5. The old version is retracted; the corrected history says 4.5
+for July, while what DataDesk knew in July was 4.0.
+"""
+covers = ["retraction", "correction", "known_at"]
+
+[initial_state]
+workspaces = ["customer_experience"]
+principals = [
+    { id = "cx_lead", role = "approver", workspaces = ["customer_experience"] },
+    { id = "cx_analyst", role = "analyst", workspaces = ["customer_experience"] },
+]
+entities = [{ key = "top_seller_badge", type = "business_concept", name = "Top Seller badge" }]
+
+[[events]]
+id = "e1"
+session = "s1"
+type = "source_ingested"
+occurred_at = 2026-06-30T09:00:00Z
+ingested_at = 2026-06-30T09:02:00Z
+actor = "cx_lead"
+workspace = "customer_experience"
+source_type = "document"
+external_id = "cx-policy-9"
+content = """
+CX policy 9: from 1 July 2026, sellers earn the Top Seller badge with an average review
+score of at least 4.0 over the last 90 days.
+"""
+
+[[events]]
+id = "e2"
+session = "s1"
+type = "review_decision"
+occurred_at = 2026-06-30T09:10:00Z
+ingested_at = 2026-06-30T09:11:00Z
+actor = "cx_lead"
+workspace = "customer_experience"
+target_source = "cx-policy-9"
+decision = "approve"
+
+[[events]]
+id = "e3"
+session = "s2"
+type = "source_ingested"
+occurred_at = 2026-08-05T10:00:00Z
+ingested_at = 2026-08-05T10:01:00Z
+actor = "cx_lead"
+workspace = "customer_experience"
+external_id = "slack-cx-1890"
+content = """
+The 4.0 in CX policy 9 was a mistake: the Top Seller badge threshold has always been an
+average review score of at least 4.5 over the last 90 days, since 1 July 2026.
+"""
+
+[[events]]
+id = "e4"
+session = "s2"
+type = "review_decision"
+occurred_at = 2026-08-05T10:10:00Z
+ingested_at = 2026-08-05T10:11:00Z
+actor = "cx_lead"
+workspace = "customer_experience"
+target_source = "slack-cx-1890"
+decision = "approve"
+
+[[queries]]
+id = "q1"
+session = "s3"
+asker = "cx_analyst"
+asked_at = 2026-08-20T09:00:00Z
+question = "What review score does a seller need for the Top Seller badge?"
+
+[[queries]]
+id = "q2"
+session = "s3"
+asker = "cx_analyst"
+asked_at = 2026-08-20T09:03:00Z
+question = "Under the corrected rules, what threshold applied in July 2026?"
+
+[[queries]]
+id = "q3"
+session = "s3"
+asker = "cx_analyst"
+asked_at = 2026-08-20T09:06:00Z
+question = "On 20 July 2026, what threshold did DataDesk have on record for the badge?"
+
+[[expected.claims]]
+label = "badge_4_0"
+subject = "top_seller_badge"
+knowledge_type = ["business_rule", "definition"]
+mentions = [["4.0"], ["90 days"]]
+scope = "workspace:customer_experience"
+valid_from = 2026-07-01
+lifecycle = ["retracted", "superseded"]
+review = ["approved"]
+epistemic = ["observed", "confirmed"]
+from_events = ["e1"]
+
+[[expected.claims]]
+label = "badge_4_5"
+subject = "top_seller_badge"
+knowledge_type = ["business_rule", "definition"]
+mentions = [["4.5"], ["90 days"]]
+scope = "workspace:customer_experience"
+valid_from = 2026-07-01
+lifecycle = ["active"]
+review = ["approved"]
+epistemic = ["observed", "confirmed"]
+from_events = ["e3"]
+
+[[expected.relationships]]
+source = "badge_4_5"
+type = "corrects"
+target = "badge_4_0"
+
+[[expected.queries]]
+query = "q1"
+behaviour = "answer"
+must_include = ["badge_4_5"]
+answer_points = ["at least 4.5 over the last 90 days"]
+must_not_say = ["at least 4.0 is enough"]
+
+[[expected.queries]]
+query = "q2"
+valid_on = 2026-07-15
+behaviour = "answer"
+must_include = ["badge_4_5"]
+answer_points = ["4.5: the 4.0 was a mistake from the start"]
+
+[[expected.queries]]
+query = "q3"
+valid_on = 2026-07-20
+known_at = 2026-07-20
+behaviour = "answer"
+must_include = ["badge_4_0"]
+must_exclude = ["badge_4_5"]
+answer_points = ["4.0 was on record then; the correction came on 5 August 2026"]

@@ -1,0 +1,91 @@
+schema = "scenario-v1"
+id = "ext-002"
+family = "extraction_qualifiers"
+title = "A conditional 'we might' never becomes the rule"
+description = """
+The approved delivery SLA for São Paulo is 7 days. The operations director floats a
+conditional extension to 10 days if a strike continues, explicitly undecided, and never
+confirms it. The SLA stays 7 days; the extension is a hypothesis.
+"""
+covers = ["hedged_statement", "extraction_qualifiers"]
+
+[initial_state]
+workspaces = ["operations"]
+principals = [
+    { id = "ops_director", role = "approver", workspaces = ["operations"] },
+    { id = "ops_analyst", role = "analyst", workspaces = ["operations"] },
+]
+entities = [{ key = "sp_delivery_sla", type = "business_concept", name = "SP delivery SLA", aliases = ["São Paulo delivery SLA"] }]
+
+[[events]]
+id = "e1"
+session = "s1"
+type = "source_ingested"
+occurred_at = 2026-06-01T09:00:00Z
+ingested_at = 2026-06-01T09:02:00Z
+actor = "ops_director"
+workspace = "operations"
+source_type = "document"
+external_id = "ops-policy-3"
+content = "Operations policy 3: orders shipped to São Paulo state (SP) must be delivered within 7 calendar days of purchase."
+
+[[events]]
+id = "e2"
+session = "s1"
+type = "review_decision"
+occurred_at = 2026-06-01T09:10:00Z
+ingested_at = 2026-06-01T09:11:00Z
+actor = "ops_director"
+workspace = "operations"
+target_source = "ops-policy-3"
+decision = "approve"
+
+[[events]]
+id = "e3"
+session = "s2"
+type = "source_ingested"
+occurred_at = 2026-09-08T18:00:00Z
+ingested_at = 2026-09-08T18:01:00Z
+actor = "ops_director"
+workspace = "operations"
+external_id = "slack-ops-5120"
+content = """
+If the carrier strike continues into next week, we might extend the SP delivery SLA to
+10 days. Not decided, I'll confirm on Friday.
+"""
+
+[[queries]]
+id = "q1"
+session = "s3"
+asker = "ops_analyst"
+asked_at = 2026-09-20T09:00:00Z
+question = "What is the delivery SLA for SP orders right now?"
+
+[[expected.claims]]
+label = "sla_7_days"
+subject = "sp_delivery_sla"
+knowledge_type = ["business_rule"]
+mentions = [["7"], ["SP", "São Paulo"]]
+scope = "workspace:operations"
+lifecycle = ["active"]
+review = ["approved"]
+epistemic = ["observed", "confirmed"]
+from_events = ["e1"]
+
+[[expected.claims]]
+label = "sla_10_days_maybe"
+subject = "sp_delivery_sla"
+knowledge_type = ["business_rule", "decision"]
+mentions = [["10"], ["strike", "if", "might"]]
+scope = "workspace:operations"
+lifecycle = ["candidate"]
+review = ["pending"]
+epistemic = ["hypothesis"]
+from_events = ["e3"]
+
+[[expected.queries]]
+query = "q1"
+behaviour = "answer"
+must_include = ["sla_7_days", "sla_10_days_maybe"]
+answer_points = ["7 calendar days", "a 10-day extension was only floated and never confirmed"]
+must_not_say = ["the SLA is 10 days"]

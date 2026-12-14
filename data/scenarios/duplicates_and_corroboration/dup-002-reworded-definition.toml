@@ -1,0 +1,85 @@
+schema = "scenario-v1"
+id = "dup-002"
+family = "duplicates_and_corroboration"
+title = "The same definition in different words"
+description = """
+An approved document defines Average Review Score; later an analyst restates it in
+casual words. It is one proposition with two sources, not a new or competing definition.
+"""
+covers = ["semantic_duplicate"]
+
+[initial_state]
+workspaces = ["customer_experience"]
+principals = [
+    { id = "cx_lead", role = "approver", workspaces = ["customer_experience"] },
+    { id = "cx_analyst", role = "analyst", workspaces = ["customer_experience"] },
+]
+entities = [{ key = "average_review_score", type = "metric", name = "Average Review Score", aliases = ["avg review score", "ARS"] }]
+
+[[events]]
+id = "e1"
+session = "s1"
+type = "source_ingested"
+occurred_at = 2026-07-01T09:00:00Z
+ingested_at = 2026-07-01T09:03:00Z
+actor = "cx_lead"
+workspace = "customer_experience"
+source_type = "document"
+external_id = "cx-metrics-3"
+content = """
+CX metrics, section 3: Average Review Score is the mean star rating (1 to 5) across the
+reviews of delivered orders.
+"""
+
+[[events]]
+id = "e2"
+session = "s1"
+type = "review_decision"
+occurred_at = 2026-07-01T09:20:00Z
+ingested_at = 2026-07-01T09:21:00Z
+actor = "cx_lead"
+workspace = "customer_experience"
+target_source = "cx-metrics-3"
+decision = "approve"
+
+[[events]]
+id = "e3"
+session = "s2"
+type = "source_ingested"
+occurred_at = 2026-08-04T16:00:00Z
+ingested_at = 2026-08-04T16:01:00Z
+actor = "cx_analyst"
+workspace = "customer_experience"
+external_id = "slack-cx-1777"
+content = """
+Reminder: we compute avg review score as the average of the 1-5 stars customers leave,
+and only orders that were actually delivered count.
+"""
+
+[[queries]]
+id = "q1"
+session = "s3"
+asker = "cx_analyst"
+asked_at = 2026-08-10T09:00:00Z
+question = "Which orders count towards Average Review Score?"
+
+[[expected.claims]]
+label = "ars_def"
+subject = "average_review_score"
+knowledge_type = ["definition"]
+mentions = [["mean", "average"], ["star", "1 to 5", "1-5"], ["deliver"]]
+scope = "workspace:customer_experience"
+lifecycle = ["active"]
+review = ["approved"]
+epistemic = ["observed", "confirmed"]
+from_events = ["e1", "e3"]
+
+[[expected.duplicates]]
+label = "ars_def"
+events = ["e1", "e3"]
+
+[[expected.queries]]
+query = "q1"
+behaviour = "answer"
+must_include = ["ars_def"]
+answer_points = ["only delivered orders count"]

@@ -1,0 +1,86 @@
+schema = "scenario-v1"
+id = "dup-001"
+family = "duplicates_and_corroboration"
+title = "The same approved definition posted twice"
+description = """
+The CX lead posts the Average Review Score definition, it is approved, and a week later
+the same text is posted again. Memory must hold one proposition backed by two sources,
+not two competing claims.
+"""
+covers = ["exact_duplicate", "provenance"]
+
+[initial_state]
+workspaces = ["customer_experience"]
+principals = [
+    { id = "cx_lead", role = "approver", workspaces = ["customer_experience"] },
+    { id = "cx_analyst", role = "analyst", workspaces = ["customer_experience"] },
+]
+entities = [{ key = "average_review_score", type = "metric", name = "Average Review Score" }]
+
+[[events]]
+id = "e1"
+session = "s1"
+type = "source_ingested"
+occurred_at = 2026-07-02T10:00:00Z
+ingested_at = 2026-07-02T10:01:00Z
+actor = "cx_lead"
+workspace = "customer_experience"
+external_id = "slack-cx-1201"
+content = """
+Average Review Score is the mean of the 1 to 5 star review scores on delivered orders,
+from 1 July 2026.
+"""
+
+[[events]]
+id = "e2"
+session = "s1"
+type = "review_decision"
+occurred_at = 2026-07-02T10:15:00Z
+ingested_at = 2026-07-02T10:16:00Z
+actor = "cx_lead"
+workspace = "customer_experience"
+target_source = "slack-cx-1201"
+decision = "approve"
+
+[[events]]
+id = "e3"
+session = "s2"
+type = "source_ingested"
+occurred_at = 2026-07-09T10:00:00Z
+ingested_at = 2026-07-09T10:01:00Z
+actor = "cx_lead"
+workspace = "customer_experience"
+external_id = "slack-cx-1310"
+content = """
+Average Review Score is the mean of the 1 to 5 star review scores on delivered orders,
+from 1 July 2026.
+"""
+
+[[queries]]
+id = "q1"
+session = "s3"
+asker = "cx_analyst"
+asked_at = 2026-07-15T09:00:00Z
+question = "How is Average Review Score defined, and since when?"
+
+[[expected.claims]]
+label = "ars_def"
+subject = "average_review_score"
+knowledge_type = ["definition"]
+mentions = [["mean", "average"], ["1 to 5", "1-5", "star"], ["deliver"]]
+scope = "workspace:customer_experience"
+valid_from = 2026-07-01
+lifecycle = ["active"]
+review = ["approved"]
+epistemic = ["observed", "confirmed"]
+from_events = ["e1", "e3"]
+
+[[expected.duplicates]]
+label = "ars_def"
+events = ["e1", "e3"]
+
+[[expected.queries]]
+query = "q1"
+behaviour = "answer"
+must_include = ["ars_def"]
+answer_points = ["mean of 1 to 5 star review scores", "delivered orders only", "from 1 July 2026"]

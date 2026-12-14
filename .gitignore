@@ -16,5 +16,7 @@ build/
 # Secrets & local config
 .env
 
-# Raw data (ADR-0001: CSVs live gitignored in data/)
-data/
+# Raw data (ADR-0001: CSVs live gitignored in data/). The benchmark scenarios are
+# hand-written answer keys and must be versioned (task 1.15a): kept in git.
+data/*
+!data/scenarios/

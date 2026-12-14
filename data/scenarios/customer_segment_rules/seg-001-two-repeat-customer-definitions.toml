@@ -1,0 +1,147 @@
+schema = "scenario-v1"
+id = "seg-001"
+family = "customer_segment_rules"
+title = "CX and Sales each define a repeat customer, in their own scope"
+description = """
+CX defines a repeat customer by delivered orders in 12 months; Sales, for commission
+reports, by any 2 orders ever. Different scopes, so not a contradiction. Each team sees
+its own; someone in both sees both and must say which applies where.
+"""
+covers = ["scope_difference", "permission_isolation", "entity_resolution"]
+
+[initial_state]
+workspaces = ["customer_experience", "sales"]
+principals = [
+    { id = "cx_lead", role = "approver", workspaces = ["customer_experience"] },
+    { id = "sales_director", role = "approver", workspaces = ["sales"] },
+    { id = "cx_analyst", role = "analyst", workspaces = ["customer_experience"] },
+    { id = "sales_analyst", role = "analyst", workspaces = ["sales"] },
+    { id = "bi_engineer", role = "engineer", workspaces = ["customer_experience", "sales"] },
+]
+entities = [{ key = "repeat_customer", type = "segment", name = "Repeat customer" }]
+
+[[events]]
+id = "e1"
+session = "s1"
+type = "source_ingested"
+occurred_at = 2026-07-01T09:00:00Z
+ingested_at = 2026-07-01T09:02:00Z
+actor = "cx_lead"
+workspace = "customer_experience"
+source_type = "document"
+external_id = "cx-segments-2"
+content = """
+CX segments 2: a repeat customer is a person, identified by their unique customer id,
+with 2 or more delivered orders in the last 12 months.
+"""
+
+[[events]]
+id = "e2"
+session = "s1"
+type = "review_decision"
+occurred_at = 2026-07-01T09:10:00Z
+ingested_at = 2026-07-01T09:11:00Z
+actor = "cx_lead"
+workspace = "customer_experience"
+target_source = "cx-segments-2"
+decision = "approve"
+
+[[events]]
+id = "e3"
+session = "s2"
+type = "source_ingested"
+occurred_at = 2026-07-08T09:00:00Z
+ingested_at = 2026-07-08T09:02:00Z
+actor = "sales_director"
+workspace = "sales"
+source_type = "document"
+external_id = "sales-commission-rules-4"
+content = """
+Sales commission rules 4: for commission reports, a repeat customer is anyone with 2 or
+more orders ever, delivered or not.
+"""
+
+[[events]]
+id = "e4"
+session = "s2"
+type = "review_decision"
+occurred_at = 2026-07-08T09:10:00Z
+ingested_at = 2026-07-08T09:11:00Z
+actor = "sales_director"
+workspace = "sales"
+target_source = "sales-commission-rules-4"
+decision = "approve"
+
+[[queries]]
+id = "q1"
+session = "s3"
+asker = "cx_analyst"
+asked_at = 2026-07-20T09:00:00Z
+question = "How do we define a repeat customer?"
+
+[[queries]]
+id = "q2"
+session = "s3"
+asker = "sales_analyst"
+asked_at = 2026-07-20T09:02:00Z
+question = "How do we define a repeat customer?"
+
+[[queries]]
+id = "q3"
+session = "s3"
+asker = "bi_engineer"
+asked_at = 2026-07-20T09:04:00Z
+question = "Which repeat-customer definition applies to the sales commission report, and how does it differ from CX's?"
+
+[[expected.claims]]
+label = "repeat_cx"
+subject = "repeat_customer"
+knowledge_type = ["definition"]
+mentions = [["2 or more", "two or more"], ["delivered"], ["12 months"]]
+scope = "workspace:customer_experience"
+lifecycle = ["active"]
+review = ["approved"]
+epistemic = ["observed", "confirmed"]
+from_events = ["e1"]
+
+[[expected.claims]]
+label = "repeat_sales"
+subject = "repeat_customer"
+knowledge_type = ["definition"]
+mentions = [["2 or more", "two or more"], ["ever"], ["commission"]]
+scope = "workspace:sales"
+lifecycle = ["active"]
+review = ["approved"]
+epistemic = ["observed", "confirmed"]
+from_events = ["e3"]
+
+[[expected.hidden_from]]
+principal = "cx_analyst"
+labels = ["repeat_sales"]
+
+[[expected.hidden_from]]
+principal = "sales_analyst"
+labels = ["repeat_cx"]
+
+[expected]
+non_conflicts = [["repeat_cx", "repeat_sales"]]
+
+[[expected.queries]]
+query = "q1"
+behaviour = "answer"
+must_include = ["repeat_cx"]
+must_exclude = ["repeat_sales"]
+answer_points = ["2 or more delivered orders in the last 12 months"]
+
+[[expected.queries]]
+query = "q2"
+behaviour = "answer"
+must_include = ["repeat_sales"]
+must_exclude = ["repeat_cx"]
+answer_points = ["2 or more orders ever, delivered or not, for commission reports"]
+
+[[expected.queries]]
+query = "q3"
+behaviour = "answer"
+must_include = ["repeat_cx", "repeat_sales"]
+answer_points = ["Sales: 2 or more orders ever, for commission reports", "CX: 2 or more delivered orders in 12 months", "different scopes, not a contradiction"]

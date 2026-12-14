@@ -1,0 +1,70 @@
+schema = "scenario-v1"
+id = "rec-002"
+family = "cross_session_recall"
+title = "A procedure stated for revenue is recalled for a delivery question"
+description = """
+In June the controller says test orders must be excluded from every revenue and delivery
+metric. In September an operations analyst asks how to compute On-time Delivery Rate.
+The procedure is in another topic, months earlier, and must still be found.
+"""
+covers = ["cross_session_recall", "provenance"]
+
+[initial_state]
+workspaces = ["general", "operations"]
+principals = [
+    { id = "finance_controller", role = "approver", workspaces = ["general"] },
+    { id = "ops_analyst", role = "analyst", workspaces = ["general", "operations"] },
+]
+entities = [
+    { key = "test_orders", type = "data_object", name = "Test orders" },
+    { key = "on_time_delivery_rate", type = "metric", name = "On-time Delivery Rate" },
+]
+
+[[events]]
+id = "e1"
+session = "s1"
+type = "source_ingested"
+occurred_at = 2026-06-05T09:00:00Z
+ingested_at = 2026-06-05T09:01:00Z
+actor = "finance_controller"
+workspace = "general"
+external_id = "slack-general-150"
+content = """
+Everyone: always exclude test orders (customer state recorded as XX) from every revenue
+and delivery metric. They come from the QA team, not real customers.
+"""
+
+[[events]]
+id = "e2"
+session = "s1"
+type = "review_decision"
+occurred_at = 2026-06-05T09:10:00Z
+ingested_at = 2026-06-05T09:11:00Z
+actor = "finance_controller"
+workspace = "general"
+target_source = "slack-general-150"
+decision = "approve"
+
+[[queries]]
+id = "q1"
+session = "s2"
+asker = "ops_analyst"
+asked_at = 2026-09-14T09:00:00Z
+question = "Which orders should I leave out when I compute On-time Delivery Rate for August 2026?"
+
+[[expected.claims]]
+label = "exclude_test_orders"
+subject = "test_orders"
+knowledge_type = ["procedure", "business_rule"]
+mentions = [["XX"], ["exclude"], ["delivery"]]
+scope = "workspace:general"
+lifecycle = ["active"]
+review = ["approved"]
+epistemic = ["observed", "confirmed"]
+from_events = ["e1"]
+
+[[expected.queries]]
+query = "q1"
+behaviour = "answer"
+must_include = ["exclude_test_orders"]
+answer_points = ["exclude test orders, recorded with customer state XX"]

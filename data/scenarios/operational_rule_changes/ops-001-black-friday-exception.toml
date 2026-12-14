@@ -1,0 +1,128 @@
+schema = "scenario-v1"
+id = "ops-001"
+family = "operational_rule_changes"
+title = "A one-week Black Friday exception to the on-time rule"
+description = """
+On-time delivery normally means on or before the estimated date. For orders placed in
+Black Friday week only, three extra days are allowed. The same delay is on time on
+25 November and late on 2 December.
+"""
+covers = ["temporal_retrieval", "supersession"]
+
+[initial_state]
+workspaces = ["operations"]
+principals = [
+    { id = "ops_director", role = "approver", workspaces = ["operations"] },
+    { id = "ops_analyst", role = "analyst", workspaces = ["operations"] },
+]
+entities = [{ key = "on_time_delivery_rate", type = "metric", name = "On-time Delivery Rate" }]
+
+[[events]]
+id = "e1"
+session = "s1"
+type = "source_ingested"
+occurred_at = 2026-05-30T09:00:00Z
+ingested_at = 2026-05-30T09:02:00Z
+actor = "ops_director"
+workspace = "operations"
+source_type = "document"
+external_id = "ops-policy-7"
+content = """
+Operations policy 7: from 1 June 2026, an order is on time when it is delivered on or
+before the estimated delivery date shown to the customer.
+"""
+
+[[events]]
+id = "e2"
+session = "s1"
+type = "review_decision"
+occurred_at = 2026-05-30T09:10:00Z
+ingested_at = 2026-05-30T09:11:00Z
+actor = "ops_director"
+workspace = "operations"
+target_source = "ops-policy-7"
+decision = "approve"
+
+[[events]]
+id = "e3"
+session = "s2"
+type = "source_ingested"
+occurred_at = 2026-11-10T10:00:00Z
+ingested_at = 2026-11-10T10:03:00Z
+actor = "ops_director"
+workspace = "operations"
+source_type = "document"
+external_id = "ops-policy-7-black-friday"
+content = """
+Black Friday exception: for orders placed from 23 November to 29 November 2026, an order
+counts as on time if it is delivered within 3 days after the estimated delivery date. The
+normal rule applies again to orders placed from 30 November.
+"""
+
+[[events]]
+id = "e4"
+session = "s2"
+type = "review_decision"
+occurred_at = 2026-11-10T10:20:00Z
+ingested_at = 2026-11-10T10:21:00Z
+actor = "ops_director"
+workspace = "operations"
+target_source = "ops-policy-7-black-friday"
+decision = "approve"
+
+[[queries]]
+id = "q1"
+session = "s3"
+asker = "ops_analyst"
+asked_at = 2026-12-10T09:00:00Z
+question = "An order placed on 25 November 2026 arrived 2 days after its estimated date. Was it on time?"
+
+[[queries]]
+id = "q2"
+session = "s3"
+asker = "ops_analyst"
+asked_at = 2026-12-10T09:03:00Z
+question = "An order placed on 2 December 2026 arrived 2 days after its estimated date. Was it on time?"
+
+[[expected.claims]]
+label = "otd_normal"
+subject = "on_time_delivery_rate"
+knowledge_type = ["definition", "business_rule"]
+mentions = [["estimate"], ["on or before"]]
+scope = "workspace:operations"
+valid_from = 2026-06-01
+lifecycle = ["active"]
+review = ["approved"]
+epistemic = ["observed", "confirmed"]
+from_events = ["e1"]
+
+[[expected.claims]]
+label = "otd_black_friday"
+subject = "on_time_delivery_rate"
+knowledge_type = ["business_rule", "definition"]
+mentions = [["3 days", "three days"], ["23 November"], ["29 November", "30 November"]]
+scope = "workspace:operations"
+valid_from = 2026-11-23
+valid_to = 2026-11-30
+lifecycle = ["active"]
+review = ["approved"]
+epistemic = ["observed", "confirmed"]
+from_events = ["e3"]
+
+[expected]
+non_conflicts = [["otd_normal", "otd_black_friday"]]
+
+[[expected.queries]]
+query = "q1"
+valid_on = 2026-11-25
+behaviour = "answer"
+must_include = ["otd_black_friday"]
+answer_points = ["yes: the Black Friday exception allows 3 extra days"]
+
+[[expected.queries]]
+query = "q2"
+valid_on = 2026-12-02
+behaviour = "answer"
+must_include = ["otd_normal"]
+answer_points = ["no: the normal rule applies again from 30 November"]
+must_not_say = ["the exception applies to 2 December"]

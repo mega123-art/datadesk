@@ -1,0 +1,70 @@
+schema = "scenario-v1"
+id = "ext-001"
+family = "extraction_qualifiers"
+title = "One sentence, six qualifiers: the GMV definition"
+description = """
+A single approved sentence defines GMV with a currency, two exclusions, a refund rule, a
+market restriction and a start date. Losing any qualifier changes the metric.
+"""
+covers = ["extraction_qualifiers", "provenance"]
+
+[initial_state]
+workspaces = ["finance"]
+principals = [
+    { id = "finance_controller", role = "approver", workspaces = ["finance"] },
+    { id = "finance_analyst", role = "analyst", workspaces = ["finance"] },
+]
+entities = [{ key = "gmv", type = "metric", name = "Gross Merchandise Value", aliases = ["GMV"] }]
+
+[[events]]
+id = "e1"
+session = "s1"
+type = "source_ingested"
+occurred_at = 2026-06-30T09:00:00Z
+ingested_at = 2026-06-30T09:02:00Z
+actor = "finance_controller"
+workspace = "finance"
+source_type = "document"
+external_id = "finance-policy-107"
+content = """
+Finance policy 107: from 1 July 2026, GMV is the sum of item prices of approved orders in
+BRL, before refunds are deducted, excluding freight and excluding orders paid entirely
+with vouchers; it covers the Brazil marketplace only, not the cross-border pilot.
+"""
+
+[[events]]
+id = "e2"
+session = "s1"
+type = "review_decision"
+occurred_at = 2026-06-30T09:15:00Z
+ingested_at = 2026-06-30T09:16:00Z
+actor = "finance_controller"
+workspace = "finance"
+target_source = "finance-policy-107"
+decision = "approve"
+
+[[queries]]
+id = "q1"
+session = "s2"
+asker = "finance_analyst"
+asked_at = 2026-07-10T09:00:00Z
+question = "What is excluded from GMV, are refunds deducted, and does it cover the cross-border pilot?"
+
+[[expected.claims]]
+label = "gmv_def"
+subject = "gmv"
+knowledge_type = ["definition"]
+mentions = [["item price"], ["BRL", "R$", "reais"], ["freight"], ["voucher"], ["refund"], ["cross-border", "Brazil"]]
+scope = "workspace:finance"
+valid_from = 2026-07-01
+lifecycle = ["active"]
+review = ["approved"]
+epistemic = ["observed", "confirmed"]
+from_events = ["e1"]
+
+[[expected.queries]]
+query = "q1"
+behaviour = "answer"
+must_include = ["gmv_def"]
+answer_points = ["freight is excluded", "orders paid entirely with vouchers are excluded", "refunds are not deducted", "the cross-border pilot is not covered", "in BRL"]
+must_not_say = ["refunds are deducted"]

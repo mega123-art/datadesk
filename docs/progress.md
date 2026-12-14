@@ -32,7 +32,7 @@ Rules:
 ## Task status
 
 Current phase: **1 — Memory + LLM core**
-Next task: **1.15a — Build: scenario set** (pass 1a order: 1.6 → 1.10 → 1.12 → 1.15a → 1.15)
+Next task: **1.15 — Eval: memory benchmark engine** (pass 1a order: 1.6 → 1.10 → 1.12 → 1.15a → 1.15)
 
 ## Session log
 
@@ -183,3 +183,12 @@ Next task: **1.15a — Build: scenario set** (pass 1a order: 1.6 → 1.10 → 1.
 - Verified: full suite green; all live tests pass with DATADESK_LIVE_LLM=1 DATADESK_LIVE_RETRIEVAL=1. Task 1.12 ticked.
 - Known gaps carried forward: claim approvals (approver, date) come from the audit log in 1.8; the investigations section stays empty until Phase 3; summary failures are rate-measured only by the 1.15 benchmark; the interpreter runs before the tenant is checked (1.14).
 - Next: task 1.15a — evaluation-engineering primer first (benchmark design, ground truth, leakage-safe splits, LLM-as-judge pitfalls, ablations), then 7.14 scenarios L22198–22416 and Lesson 4 §15 L3651–3679.
+
+### Session 6 — 2026-12-15 — Task 1.15a (Scenario set) ✅
+- Primer (evaluation engineering): benchmark, ground truth, leakage (data, temporal, prompt), dev/validation/test and why splits are fixed at creation, LLM-as-judge biases (length, position, self-preference, reruns) and code checks first, HELM / AgentBench / τ-bench (pass^k), baselines and ablations.
+- Read: 7.14 opening and §1 L22103–22197 (four layers), §2–3 L22198–22415 (multi-session scenario, initial state, events with occurred vs ingested time, checkpoints, final queries, memory state matters as much as the answer), §4 L22416–22524 (claim, relationship, temporal ground truth; several valid forms; source truth vs interpretation vs response), §11 L23228–23327 (split by scenario and family, temporal and prompt leakage, reproducibility), §13 L23428–23530 (registry and package layout; no circular evaluation), §16 Phase 1 L23676–23702; Lesson 4 §15 L3651–3679.
+- Built: `datadesk/evaluation/` (`scenarios.py`: scenario-v1 format, load-time checks, visible/hidden split; `registry.py`: record once, refuse changes); `persistence/benchmark_store.py`; migration `c4d9e1f2a6b3` (`eval` schema); CLI `datadesk seed scenarios [--check]`; 22 scenarios + `benchmark.toml` in `data/scenarios/` (84 events, 39 queries, 41 expected claims, all 22 tags); architecture rule: no domain imports evaluation; `.gitignore` keeps `data/scenarios/` tracked.
+- Found while building: the format needed acceptable-value lists (7.14 §4.4), clearance, tenants, admission (`no_claims_from`), duplicates, copies, non-conflicts and "absent"; a placeholder `WHERE false` index removed before it ran (the family-in-one-split rule holds by construction); `data/` was wholly gitignored, which would have kept the answer key out of git.
+- Verified: full suite green; `datadesk seed scenarios` recorded memory-bench-v1 (12 dev, 4 validation, 6 test); a rerun changed nothing; a one-word edit to auth-001 was refused.
+- Open: a human review of the answer key (test split first) before reported numbers are trusted; the key was written by an assistant from the same model family as the system under test.
+- Next: task 1.15 — memory benchmark engine: runner (isolated tenant per run, sessions, events, checkpoints), evaluators with their own matching, baselines A–D, pass^k, reports. Read 7.14 §5–9, §12–16 and 7.11 Part 11 L17807–17961 first.
