@@ -121,7 +121,14 @@ settled before the memory schema can be written.
   coverage, unresolved conflicts), invalid as soon as a source version changes. Used only to
   condense overflowing discussion and source text, never governed definitions, approvals,
   conflicts or validity (7.12 §10.2). A check rejects a summary that claims more authority
-  than its sources (no "decided"/"approved" unless a source is governed).
+  than its sources. As built: the model writes statements (text, stance, cited item
+  numbers); decision or approval words need an attribution ("X proposed", "a message
+  states"), checked inside the gateway's retry loop; coverage is computed from the
+  citations. The word check is a guard, not a proof: a summary is always placed as
+  unreviewed, and the benchmark (1.15) measures failures. Stored in
+  `memory.memory_summaries` (migration `b8e3f5a7c214`) under a fingerprint of the items,
+  their statuses and the prompt version: reused while unchanged, never reused after a
+  status change, never edited, deleted when one of its sources is purged.
 - **Rendering (`memory-context-v1`).** A fixed, versioned format guide goes in the system
   prompt (identical every request, so it caches); the per-question package goes last.
   Only DataDesk's templates write headings, `[label]` lines and NOTES. Everything else
