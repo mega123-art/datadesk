@@ -116,6 +116,12 @@ settled before the memory schema can be written.
   fails if the error exceeds the margin. Probing with a throwaway request per package was
   rejected (doubles calls, cost and latency). An exact counter (Anthropic `count_tokens`) can
   replace the estimate behind the same interface if a direct Anthropic key is added.
+  Measured 2026-12-15 (Claude Haiku 5.5 via OpenRouter): chat framing 11 tokens; plain
+  English 2.85 characters per token; a rendered package about 2.5. The first guess, 3.5,
+  undercounted a real request by 14% even with the margin, so the ratio is now 2.5 (+15%
+  margin), which overcounts the same request by 20%. `datadesk memory context --measure`
+  shows the comparison for any question; the live test fails on any undercount or an
+  overcount above 60%. Re-measure when the model changes.
 - **Summaries: built in full, used narrowly.** Stored as derived projections with all seven
   provenance fields (sources, source versions, generated at, summary version, scope,
   coverage, unresolved conflicts), invalid as soon as a source version changes. Used only to
@@ -136,6 +142,11 @@ settled before the memory schema can be written.
   markup escaped and continuation lines marked `| `, so no line of content can start like
   ours; a note that quotes a record keeps the quote inside `<text>`. The size is measured on
   the rendered text; while filling, entries are counted against a skeleton of every heading.
+- **`datadesk memory context`** prints exactly what a model would receive (the package;
+  `--show-guide` adds the guide), then an operator report that is never sent: tokens used
+  of budget, kept per section, left out (for space, summarised, duplicates), summaries,
+  summary errors, unindexed versions, the retrieval trace; `--measure` adds the provider's
+  count and cost. `--scope` is required, as for search.
 - **Over budget:** fill by the 7.12 §9.4 priority order; conflicts are never dropped; anything
   left out is listed in the package, never silently cut; the end is never truncated.
 

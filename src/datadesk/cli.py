@@ -6,9 +6,11 @@ never as loose scripts.
 """
 
 import sys
+from collections import Counter
 from datetime import datetime
 from pathlib import Path
 from typing import Annotated
+from uuid import uuid4
 
 import psycopg
 import typer
@@ -17,7 +19,10 @@ from sqlalchemy.exc import SQLAlchemyError
 from datadesk import __version__
 from datadesk.config import get_settings
 from datadesk.db import create_db_engine
-from datadesk.llm.factory import build_retrieval_models, build_structured_model
+from datadesk.llm.factory import build_provider, build_retrieval_models, build_structured_model
+from datadesk.memory.context import build_context
+from datadesk.memory.context_contracts import SECTION_ORDER, ContextPackage
+from datadesk.memory.context_text import FORMAT_GUIDE, render
 from datadesk.memory.indexing import IndexingError, index_tenant
 from datadesk.memory.ingestion import IngestionError, SourceInput, ingest
 from datadesk.memory.retrieval import GROUP_ORDER, RetrievalError, ask
@@ -27,12 +32,15 @@ from datadesk.memory.retrieval_contracts import (
     RetrievalResult,
     RetrievedItem,
 )
+from datadesk.memory.summaries import summarize
 from datadesk.persistence.index_store import PostgresIndexStore
 from datadesk.persistence.memory_store import PostgresMemoryStore, create_tenant
 from datadesk.persistence.retrieval_store import PostgresRetrievalStore
+from datadesk.persistence.summary_store import PostgresSummaryStore
 from datadesk.seed import SeedError, load_olist
 from datadesk.shared.model_gateway import ModelError
 from datadesk.shared.retrieval_models import RetrievalModelError
+from datadesk.shared.token_counting import EstimatingCounter, Measurement, measure
 
 app = typer.Typer(
     help="DataDesk — governed AI data analyst.",
@@ -270,6 +278,112 @@ def memory_search(
         typer.echo(f"Search failed: {error}", err=True)
         raise typer.Exit(code=1) from error
     typer.echo("\n".join(render_result(result)))
+
+
+def context_report(package: ContextPackage, measured: Measurement | None = None) -> list[str]:
+    """For the operator: what the package holds and what it cost. Never sent to a model."""
+    kept = Counter(e.section for e in package.entries)
+    lines = [
+        "─── for the operator (not sent to the model) ───",
+        f"tokens: {package.used_tokens} of {package.budget} ({package.counter})"
+        + (" · OVER BUDGET" if package.over_budget else ""),
+        "kept: " + (", ".join(f"{kept[s]} {s}" for s in SECTION_ORDER if kept[s]) or "nothing"),
+    ]
+    budget = [o for o in package.omissions if o.reason == "budget"]
+    duplicates = sum(o.reason == "duplicate" for o in package.omissions)
+    summarized = sum(o.summarized_by is not None for o in package.omissions)
+    if package.omissions:
+        lines.append(
+            f"left out: {len(budget)} for space ({summarized} summarised), {duplicates} duplicates"
+        )
+    for p in package.summaries:
+        s = p.summary
+        lines.append(
+            f"summary {s.summary_id} of {len(s.source_items)} {p.section} items · {s.model} · "
+            f"{s.summary_version} · {p.tokens} tokens"
+        )
+    lines += [f"summary error: {e}" for e in package.summary_errors]
+    if package.unindexed_versions:
+        lines.append(f"not searchable by text yet: {package.unindexed_versions} claim version(s)")
+    if measured:
+        cost = f", ${measured.cost_usd:.6f}" if measured.cost_usd is not None else ""
+        lines.append(
+            f"measured: estimate {measured.estimated} vs {measured.model} counted "
+            f"{measured.actual} input tokens ({measured.error:+.0%}{cost})"
+        )
+    lines.append(f"retrieval trace {package.retrieval_trace_id}")
+    return lines
+
+
+@memory_app.command("context")
+def memory_context(
+    question: Annotated[str, typer.Argument(help="The question, in plain words.")],
+    tenant: Annotated[str, typer.Option(help="Tenant slug.")],
+    scope: Annotated[
+        list[str],
+        typer.Option(help="A scope the asker may read: 'tenant' or TYPE:ID. Required."),
+    ],
+    max_sensitivity: Annotated[
+        str, typer.Option(help="Highest level the asker may see.")
+    ] = "ordinary",
+    actor: Annotated[str, typer.Option(help="Who is asking (stored in the trace).")] = "cli",
+    summaries: Annotated[
+        bool, typer.Option("--summaries/--no-summaries", help="Condense what does not fit.")
+    ] = True,
+    measure_tokens: Annotated[
+        bool,
+        typer.Option(
+            "--measure",
+            help="Send the package once (reply capped) and compare our token estimate with "
+            "the provider's count. Costs one small call.",
+        ),
+    ] = False,
+    show_guide: Annotated[
+        bool, typer.Option("--show-guide", help="Also print the fixed format guide.")
+    ] = False,
+) -> None:
+    """Show the memory context package a model would receive for a question (task 1.12)."""
+    try:
+        access = AccessScope.parse(scope, max_sensitivity)
+    except ValueError as error:
+        typer.echo(f"Bad access: {error}", err=True)
+        raise typer.Exit(code=2) from error
+    settings = get_settings()
+    counter = EstimatingCounter()
+    measured = None
+    try:
+        embedder, reranker = build_retrieval_models(settings)
+        model = build_structured_model(settings)
+        engine = create_db_engine()
+        result = ask(
+            question,
+            tenant,
+            access,
+            actor,
+            model,
+            PostgresRetrievalStore(engine),
+            embedder,
+            reranker,
+        )
+        summary_store = PostgresSummaryStore(engine)
+        summarizer = (
+            (lambda items: summarize(items, tenant, model, summary_store, f"summarize:{uuid4()}"))
+            if summaries
+            else None
+        )
+        package = build_context(result, question, counter, summarizer)
+        text = render(package)
+        if measure_tokens:
+            provider, spec = build_provider(settings)
+            measured = measure(counter, provider, spec, FORMAT_GUIDE, text, f"measure:{uuid4()}")
+    except (RetrievalError, ModelError, RetrievalModelError, SQLAlchemyError) as error:
+        typer.echo(f"Context failed: {error}", err=True)
+        raise typer.Exit(code=1) from error
+    if show_guide:
+        typer.echo(f"─── format guide (system prompt) ───\n{FORMAT_GUIDE}\n")
+    typer.echo(text)
+    typer.echo("")
+    typer.echo("\n".join(context_report(package, measured)))
 
 
 def _version_callback(value: bool) -> None:

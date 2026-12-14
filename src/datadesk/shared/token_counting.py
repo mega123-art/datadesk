@@ -10,6 +10,8 @@ import math
 from dataclasses import dataclass
 from typing import Protocol
 
+from datadesk.shared.model_gateway import Message, ModelProvider, ModelRequest, ModelSpec
+
 
 class TokenCounter(Protocol):
     name: str  # recorded with every package, so a budget can be traced to its counter
@@ -23,7 +25,9 @@ class EstimatingCounter:
     The ratio is a measurement to correct; the margin is a policy (overcount, never
     overflow). Both are in the name, so a changed setting shows in every trace."""
 
-    chars_per_token: float = 3.5
+    # Measured 2026-12-15 against Claude Haiku 5.5 through OpenRouter: plain English 2.85,
+    # a rendered context package (dates, symbols, brackets) about 2.5. 3.5 undercounted.
+    chars_per_token: float = 2.5
     margin: float = 0.15
 
     def __post_init__(self) -> None:
@@ -46,3 +50,46 @@ def calibration_error(estimated: int, actual: int) -> float:
     if actual <= 0:
         raise ValueError("the real count must be positive")
     return (estimated - actual) / actual
+
+
+@dataclass(frozen=True)
+class Measurement:
+    """Our estimate next to the provider's own count of the same request."""
+
+    estimated: int
+    actual: int  # the provider's input tokens: includes a few tokens of chat framing
+    model: str
+    cost_usd: float | None
+
+    @property
+    def error(self) -> float:
+        return calibration_error(self.estimated, self.actual)
+
+
+def measure(
+    counter: TokenCounter,
+    provider: ModelProvider,
+    spec: ModelSpec,
+    system: str,
+    user: str,
+    request_id: str,
+) -> Measurement:
+    """Send the real request with the reply capped at a few tokens and read back the
+    provider's count of the input. Costs one small call."""
+    response = provider.complete(
+        spec,
+        ModelRequest(
+            task_type="token_measure",
+            messages=(Message("user", user),),
+            prompt_version="measure-v1",
+            request_id=request_id,
+            system=system,
+            max_output_tokens=16,
+        ),
+    )
+    return Measurement(
+        estimated=counter.count(system) + counter.count(user),
+        actual=response.usage.input_tokens,
+        model=response.model,
+        cost_usd=response.usage.cost_usd,
+    )
