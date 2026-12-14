@@ -216,5 +216,8 @@ class RetrievalResult:
     ambiguities: tuple[str, ...] = ()  # carried from interpretation, to ask back
     unindexed_versions: int = 0  # eligible claim versions with no search projection yet
     entities: tuple[EntityName, ...] = ()  # the request's resolved entities, by name
+    intent: Intent = "general"  # from interpretation: sizes the context budget (task 1.12)
+    asked_valid_from: date | None = None  # the business period asked about, [from, to)
+    asked_valid_to: date | None = None
     # Counts of filtered-out records go to the operator's trace only: telling the asker
     # "4 records were hidden" would reveal that they exist.

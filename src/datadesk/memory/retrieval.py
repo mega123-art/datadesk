@@ -24,6 +24,7 @@ from datadesk.memory.retrieval_contracts import (
     EntityName,
     EvidenceRef,
     Group,
+    Intent,
     ItemType,
     QueryInterpretation,
     RetrievalRequest,
@@ -259,6 +260,7 @@ def retrieve(
     ambiguities: Sequence[str] = (),
     coverage_gaps: Sequence[str] = (),
     interpreter: tuple[str | None, str | None] = (None, None),
+    intent: Intent = "general",
 ) -> RetrievalResult:
     """Steps 6-8 and 11 of §16: search, merge, rerank, group, record the trace."""
     started = monotonic()
@@ -310,6 +312,9 @@ def retrieve(
         ambiguities=tuple(ambiguities),
         unindexed_versions=result.unindexed_versions,
         entities=result.entities,
+        intent=intent,
+        asked_valid_from=request.valid_from,
+        asked_valid_to=request.valid_to,
     )
 
 
@@ -470,4 +475,5 @@ def ask(
         ambiguities=reading.ambiguities,
         coverage_gaps=gaps,
         interpreter=(served_by, INTERPRET_PROMPT_VERSION),
+        intent=reading.intent,
     )
