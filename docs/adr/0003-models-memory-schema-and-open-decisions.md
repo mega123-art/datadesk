@@ -103,6 +103,28 @@ settled before the memory schema can be written.
   added: a rate-limited search fails cleanly and is traced as failed. Retries and backoff
   belong to the gateway's fallback rules (task 2.6).
 
+### Context assembly (task 1.12, 7.11 §20, 7.12 §9–10)
+- **Who builds what** (confirms "Where things live" below): the memory domain turns an evidence
+  set into a memory context package: sections, versions, validity, sources, conflicts,
+  omissions, and notes that code derives from the evidence (e.g. "v1 applies only up to
+  Sept 30", "approver not recorded"). Task instructions ("cite evidence", "no causal claims")
+  belong to the harness (Phase 2). Derived notes are kept apart from quoted source text.
+- **Token counting.** OpenRouter has no counting endpoint (checked 2026-12-15); it returns the
+  model's native counts only after a call (`usage.prompt_tokens`, cached tokens, cost).
+  Budgets are therefore checked with a local estimate plus a safety margin, behind a counter
+  interface; every real call records OpenRouter's count next to our estimate, and a live test
+  fails if the error exceeds the margin. Probing with a throwaway request per package was
+  rejected (doubles calls, cost and latency). An exact counter (Anthropic `count_tokens`) can
+  replace the estimate behind the same interface if a direct Anthropic key is added.
+- **Summaries: built in full, used narrowly.** Stored as derived projections with all seven
+  provenance fields (sources, source versions, generated at, summary version, scope,
+  coverage, unresolved conflicts), invalid as soon as a source version changes. Used only to
+  condense overflowing discussion and source text, never governed definitions, approvals,
+  conflicts or validity (7.12 §10.2). A check rejects a summary that claims more authority
+  than its sources (no "decided"/"approved" unless a source is governed).
+- **Over budget:** fill by the 7.12 §9.4 priority order; conflicts are never dropped; anything
+  left out is listed in the package, never silently cut; the end is never truncated.
+
 ### Memory schema (task 1.4)
 - Schemas by owner: `memory` (memory domain), `semantic` (metric registry), `public.tenants` and
   `public.audit_events` (shared).
