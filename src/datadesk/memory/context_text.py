@@ -23,6 +23,7 @@ from datadesk.memory.context_contracts import (
     Section,
 )
 from datadesk.memory.retrieval_contracts import EntityName, RetrievedItem
+from datadesk.memory.summary_contracts import MemorySummary
 
 FORMAT_VERSION = "memory-context-v1"  # bump when the guide or the layout changes
 
@@ -50,6 +51,9 @@ FORMAT_GUIDE = f"""How to read a DataDesk memory context ({FORMAT_VERSION}):
   means it is unknown whether the record applied on a given date.
 - "approved by X (not yet verified)" names the recorded approver, not yet checked against
   roles; "approver not recorded" means no approver may be named.
+- A [summary of N items left out for space ...] condenses records that did not fit. It
+  was written by a model, is unreviewed and is never approved knowledge; each line gives
+  its stance (proposal, opinion, question, reported decision, statement, disagreement).
 - NOTES are DataDesk's conclusions from the records' statuses and dates. Follow them."""
 
 
@@ -124,6 +128,21 @@ def entry_text(section: Section, item: RetrievedItem) -> str:
     return "\n".join(lines)
 
 
+def summary_text(summary: MemorySummary) -> str:
+    """A summary block: our label, then each statement's stance (ours, from a fixed list)
+    and the model's words inside <text>."""
+    total = len(summary.source_items)
+    cited = len({i for s in summary.statements for i in s.sources})
+    label = (
+        f"[summary of {total} items left out for space · unreviewed, not approved "
+        f"knowledge · reflects {cited} of {total} · {summary.summary_version}]"
+    )
+    lines = [label] + [
+        f"- ({s.stance.replace('_', ' ')}) {quoted(s.text)}" for s in summary.statements
+    ]
+    return "\n".join(lines)
+
+
 def header_text(
     question: str,
     entities: Sequence[EntityName],
@@ -183,7 +202,12 @@ def render(package: ContextPackage) -> str:
         package.coverage_gaps,
     )
     sections = [
-        (s, [entry_text(e.section, e.item) for e in package.by_section[s]]) for s in SECTION_ORDER
+        (
+            s,
+            [entry_text(e.section, e.item) for e in package.by_section[s]]
+            + [summary_text(p.summary) for p in package.summaries if p.section == s],
+        )
+        for s in SECTION_ORDER
     ]
     return compose(header, sections, notes_text(package.notes))
 

@@ -16,7 +16,7 @@ measured on the rendered text.
 """
 
 from collections import Counter
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import replace
 from datetime import date
 from html import escape
@@ -26,25 +26,32 @@ from datadesk.memory.context_contracts import (
     BUDGETS,
     MANDATORY,
     SECTION_ORDER,
+    SUMMARIZABLE,
     BudgetProfile,
     ContextPackage,
     DerivedNote,
     NoteKind,
     Omission,
     PackageEntry,
+    PackageSummary,
     Section,
     section_for,
 )
 from datadesk.memory.context_text import (
+    ENTRY_SEPARATOR,
     entry_cost_text,
     header_text,
     last_day,
     notes_text,
     render,
     skeleton,
+    summary_text,
     validity_text,
 )
 from datadesk.memory.retrieval_contracts import RetrievalResult, RetrievedItem
+from datadesk.memory.summaries import SummaryError
+from datadesk.memory.summary_contracts import MemorySummary
+from datadesk.shared.model_gateway import ModelError
 from datadesk.shared.token_counting import TokenCounter
 
 NOTE_ORDER: tuple[NoteKind, ...] = (
@@ -56,6 +63,7 @@ NOTE_ORDER: tuple[NoteKind, ...] = (
     "dates_not_stated",
     "evidence_withheld",
     "omitted_for_space",
+    "summarized_for_space",
 )
 # Space kept for the "left out for space" note, which is written after filling.
 OMISSION_NOTE_RESERVE = (
@@ -250,3 +258,70 @@ def assemble(
         unindexed_versions=result.unindexed_versions,
     )
     return replace(package, used_tokens=counter.count(render(package)))
+
+
+# ── Summaries for what did not fit (7.12 §9.4, §10) ─────────────────────────
+
+Summarizer = Callable[[Sequence[RetrievedItem]], MemorySummary]
+MIN_SUMMARY_ITEMS = 2  # one left-out item is better listed than summarised
+MIN_SUMMARY_SPACE = 120  # tokens: below this a summary cannot say anything useful
+
+
+def _with_summary(
+    package: ContextPackage,
+    section: Section,
+    summary: MemorySummary,
+    covered: Sequence[Omission],
+    counter: TokenCounter,
+) -> ContextPackage:
+    ids = {o.item_id for o in covered}
+    omissions = tuple(
+        replace(o, summarized_by=summary.summary_id) if o.item_id in ids else o
+        for o in package.omissions
+    )
+    note = DerivedNote(
+        "summarized_for_space",
+        f"{len(covered)} {section} item(s) left out for space are condensed in an "
+        "unreviewed summary in that section.",
+        tuple(o.item_id for o in covered),
+    )
+    notes = sorted([*package.notes, note], key=lambda n: NOTE_ORDER.index(n.kind))
+    tokens = counter.count(summary_text(summary) + ENTRY_SEPARATOR)
+    candidate = replace(
+        package,
+        omissions=omissions,
+        notes=tuple(notes),
+        summaries=(*package.summaries, PackageSummary(section, summary, tokens)),
+    )
+    return replace(candidate, used_tokens=counter.count(render(candidate)))
+
+
+def build_context(
+    result: RetrievalResult,
+    question: str,
+    counter: TokenCounter,
+    summarizer: Summarizer | None = None,
+    profile: BudgetProfile | None = None,
+) -> ContextPackage:
+    """Assemble, then condense what was left out of evidence and discussion into a
+    summary, when there is room. A summary that does not fit is not added; one that
+    cannot be made is recorded for the operator and the package is returned without it."""
+    package = assemble(result, question, counter, profile)
+    if summarizer is None or package.over_budget:
+        return package
+    by_id = {item.item_id: item for item in result.items}
+    for section in SUMMARIZABLE:
+        left = [o for o in package.omissions if o.section == section and o.reason == "budget"]
+        room = package.budget - package.used_tokens
+        if len(left) < MIN_SUMMARY_ITEMS or room < MIN_SUMMARY_SPACE:
+            continue
+        try:
+            summary = summarizer([by_id[o.item_id] for o in left])
+        except (ModelError, SummaryError) as error:
+            failure = f"{section}: {len(left)} items not summarised ({type(error).__name__})"
+            package = replace(package, summary_errors=(*package.summary_errors, failure))
+            continue
+        candidate = _with_summary(package, section, summary, left, counter)
+        if candidate.used_tokens <= candidate.budget:
+            package = candidate
+    return package

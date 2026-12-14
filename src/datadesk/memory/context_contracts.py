@@ -13,6 +13,7 @@ from typing import Literal
 from uuid import UUID
 
 from datadesk.memory.retrieval_contracts import EntityName, Intent, RetrievedItem
+from datadesk.memory.summary_contracts import MemorySummary
 
 # ── Sections ─────────────────────────────────────────────────────────────────
 
@@ -98,6 +99,7 @@ NoteKind = Literal[
     "evidence_withheld",  # cited sources hidden by their own access rules
     "over_budget",  # mandatory content alone exceeds the budget
     "omitted_for_space",  # items left out, listed in `omissions`
+    "summarized_for_space",  # left-out items condensed in an unreviewed summary
 ]
 
 
@@ -116,6 +118,19 @@ class Omission:
     item_id: UUID
     reason: Literal["budget", "duplicate"]
     tokens: int
+    summarized_by: UUID | None = None  # the summary that condenses it, if any
+
+
+# Only these sections may be condensed (ADR-0003): never approved knowledge, conflicts
+# or history.
+SUMMARIZABLE: tuple[Section, ...] = ("evidence", "discussion")
+
+
+@dataclass(frozen=True)
+class PackageSummary:
+    section: Section
+    summary: MemorySummary
+    tokens: int  # as rendered, separator included
 
 
 @dataclass(frozen=True)
@@ -133,6 +148,8 @@ class ContextPackage:
     coverage_gaps: tuple[str, ...] = ()
     ambiguities: tuple[str, ...] = ()  # to ask back before answering
     unindexed_versions: int = 0
+    summaries: tuple[PackageSummary, ...] = ()
+    summary_errors: tuple[str, ...] = ()  # for the operator; never rendered
     by_section: Mapping[Section, tuple[PackageEntry, ...]] = field(init=False, repr=False)
 
     def __post_init__(self) -> None:
