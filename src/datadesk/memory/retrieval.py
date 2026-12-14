@@ -21,6 +21,7 @@ from datadesk.memory.prompts import INTERPRET_PROMPT_VERSION, INTERPRET_SYSTEM, 
 from datadesk.memory.retrieval_contracts import (
     QUERY_INTERPRETATION_V1,
     AccessScope,
+    EntityName,
     EvidenceRef,
     Group,
     ItemType,
@@ -57,6 +58,9 @@ class Candidate:
     source_record_id: UUID | None = None  # chunks only
     chunk_start: int | None = None
     chunk_end: int | None = None
+    version_number: int | None = None  # claim or metric version
+    source_type: str | None = None  # chunks only: what the source is, and its own id
+    source_external_id: str | None = None
 
     @property
     def key(self) -> tuple[ItemType, UUID]:
@@ -108,6 +112,10 @@ class RetrievalStore(Protocol):
     ) -> list[UUID]:
         """Entities whose canonical key is in `keys` or that have an approved alias in
         `aliases`. Exact matching only; fuzzy matching is task 1.7."""
+        ...
+
+    def entity_names(self, tenant: str, entity_ids: Sequence[UUID]) -> list[EntityName]:
+        """Canonical names of these entities, in the order given."""
         ...
 
     def save_trace(self, tenant: str, trace: "TraceRecord") -> UUID:
@@ -301,6 +309,7 @@ def retrieve(
         unresolved_conflicts=result.unresolved_conflicts,
         ambiguities=tuple(ambiguities),
         unindexed_versions=result.unindexed_versions,
+        entities=result.entities,
     )
 
 
@@ -339,6 +348,8 @@ def _run(
                     "contextualizes",
                     f"chars:{c.chunk_start}-{c.chunk_end}",
                     None,
+                    c.source_type,
+                    c.source_external_id,
                 ),
             )
         items.append(
@@ -363,6 +374,7 @@ def _run(
                 rerank_score=rerank_score.get(index),
                 evidence=refs,
                 evidence_withheld=withheld,
+                version_number=c.version_number,
             )
         )
     # Groups first (from status), then the reranker's order inside each group.
@@ -400,6 +412,7 @@ def _run(
         temporal_perspective="",
         unresolved_conflicts=conflicts,
         unindexed_versions=unindexed,
+        entities=tuple(store.entity_names(request.tenant, request.entity_ids)),
     )
     return result, counts, selected
 

@@ -12,7 +12,7 @@ from types import MappingProxyType
 from typing import Literal
 from uuid import UUID
 
-from datadesk.memory.retrieval_contracts import Intent, RetrievedItem
+from datadesk.memory.retrieval_contracts import EntityName, Intent, RetrievedItem
 
 # ── Sections ─────────────────────────────────────────────────────────────────
 
@@ -80,15 +80,6 @@ BUDGETS: Mapping[Intent, BudgetProfile] = MappingProxyType(
 )
 
 # ── What the package holds ───────────────────────────────────────────────────
-
-
-@dataclass(frozen=True)
-class EntityName:
-    """A resolved entity, named for people and models (7.12 §9.2 ENTITY)."""
-
-    entity_id: UUID
-    entity_type: str
-    canonical_name: str
 
 
 @dataclass(frozen=True)

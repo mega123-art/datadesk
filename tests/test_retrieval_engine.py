@@ -129,6 +129,14 @@ def test_retrieve_groups_labels_and_traces_without_content(
     assert by_id[world["finance"]].validity_stated is True
     assert any(item.group == "source_text" for item in result.items)
     assert "as known now" in result.temporal_perspective
+    # What the context package needs to name things (task 1.12).
+    assert by_id[world["finance"]].version_number == 1
+    assert by_id[world["metric"]].version_number == 2
+    chunk = next(item for item in result.items if item.group == "source_text")
+    assert chunk.version_number is None
+    assert chunk.evidence[0].source_type == "document"
+    assert chunk.evidence[0].external_source_id == "doc-f"  # Finance access: never doc-s
+    assert [e.canonical_name for e in result.entities] == ["Net Revenue"]
 
     trace = _trace_row(conn, result.trace_id)
     stored = json.dumps({k: str(v) for k, v in trace.items()})

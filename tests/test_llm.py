@@ -244,6 +244,26 @@ def test_openrouter_adapter_request_and_response() -> None:
     assert response.stop_reason == "max_tokens" and response.usage == Usage(7, 3)
 
 
+def test_openrouter_reports_cached_tokens_and_cost() -> None:
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(
+            200,
+            json={
+                "model": "some/model",
+                "choices": [{"message": {"content": "{}"}, "finish_reason": "stop"}],
+                "usage": {
+                    "prompt_tokens": 900,
+                    "completion_tokens": 40,
+                    "prompt_tokens_details": {"cached_tokens": 600},
+                    "cost": 0.00012,
+                },
+            },
+        )
+
+    response = _openrouter(handler).complete(model_spec("openrouter", "some/model"), _request())
+    assert response.usage == Usage(900, 40, cached_input_tokens=600, cost_usd=0.00012)
+
+
 def test_openrouter_errors_and_refusals() -> None:
     def failing(_: httpx.Request) -> httpx.Response:
         return httpx.Response(429, json={"error": {"code": 429, "message": "slow down"}})

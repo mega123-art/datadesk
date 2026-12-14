@@ -169,6 +169,8 @@ class EvidenceRef:
     role: str  # supports, refutes, derived_from or contextualizes
     locator: str | None
     excerpt: str | None
+    source_type: str | None = None  # e.g. "document": with the id below, a source people can find
+    external_source_id: str | None = None  # the source's id in its own system
 
 
 @dataclass(frozen=True)
@@ -192,6 +194,16 @@ class RetrievedItem:
     rerank_score: float | None = None
     evidence: tuple[EvidenceRef, ...] = ()
     evidence_withheld: int = 0  # evidence links hidden by the source's own access rules
+    version_number: int | None = None  # claim or metric version; None for a source chunk
+
+
+@dataclass(frozen=True)
+class EntityName:
+    """A resolved entity, named for people and models (7.12 §9.2 ENTITY)."""
+
+    entity_id: UUID
+    entity_type: str
+    canonical_name: str
 
 
 @dataclass(frozen=True)
@@ -203,5 +215,6 @@ class RetrievalResult:
     unresolved_conflicts: tuple[UUID, ...] = ()  # items whose status says disputed
     ambiguities: tuple[str, ...] = ()  # carried from interpretation, to ask back
     unindexed_versions: int = 0  # eligible claim versions with no search projection yet
+    entities: tuple[EntityName, ...] = ()  # the request's resolved entities, by name
     # Counts of filtered-out records go to the operator's trace only: telling the asker
     # "4 records were hidden" would reveal that they exist.

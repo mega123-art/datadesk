@@ -82,7 +82,12 @@ def test_render_keeps_every_label() -> None:
     result = RetrievalResult(
         trace_id=uuid4(),
         items=(
-            _item("governed", text="Net Revenue\nexcludes refunds", approved_by="controller"),
+            _item(
+                "governed",
+                text="Net Revenue\nexcludes refunds",
+                approved_by="controller",
+                version_number=2,
+            ),
             _item(
                 "source_text",
                 item_type="source_chunk",
@@ -91,7 +96,9 @@ def test_render_keeps_every_label() -> None:
                 review_status=None,
                 epistemic_status=None,
                 validity_stated=None,
-                evidence=(EvidenceRef(source, "contextualizes", "chars:0-400", None),),
+                evidence=(
+                    EvidenceRef(source, "contextualizes", "chars:0-400", None, "document", "doc-9"),
+                ),
             ),
             _item(
                 "discussion",
@@ -116,7 +123,8 @@ def test_render_keeps_every_label() -> None:
     assert "approved by controller (not yet verified)" in out
     assert "valid 2026-07-01 to 2026-10-01" in out
     assert "dates not stated" in out
-    assert f"source {source} · chars:0-400" in out
+    assert "source document doc-9 · chars:0-400" in out  # a source people can find
+    assert "[claim version v2 · active · approved" in out
     assert "x" * 299 + "…" in out and "x" * 300 not in out  # long text is cut
     assert "2 withheld by access rules" in out
     assert "Ask back: which year?" in out

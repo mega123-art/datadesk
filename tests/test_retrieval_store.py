@@ -311,6 +311,19 @@ def test_evidence_is_rechecked_against_the_source(
     ]
     assert [(r.source_record_id, r.role) for r in refs] == [(world["finance_doc"], "supports")]
     assert withheld == 1  # the Sales source's refutation exists but is not shown
+    assert (refs[0].source_type, refs[0].external_source_id) == ("document", "doc-f")
+
+
+def test_entity_names_keep_the_order_asked_and_stay_in_the_tenant(
+    conn: Connection, world: dict[str, object]
+) -> None:
+    store = PostgresRetrievalStore(conn)
+    names = store.entity_names("acme", [world["entity"]])
+    assert [(n.entity_id, n.entity_type, n.canonical_name) for n in names] == [
+        (world["entity"], "metric", "Net Revenue")
+    ]
+    assert store.entity_names("other", [world["entity"]]) == []  # another tenant's id
+    assert store.entity_names("acme", []) == []
 
 
 def test_rejections_are_counted_for_the_trace(conn: Connection, world: dict[str, object]) -> None:

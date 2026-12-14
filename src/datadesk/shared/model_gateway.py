@@ -49,8 +49,10 @@ class ModelRequest:
 
 @dataclass(frozen=True)
 class Usage:
-    input_tokens: int
+    input_tokens: int  # the provider's own count (its native tokenizer)
     output_tokens: int
+    cached_input_tokens: int = 0  # part of the input read from the provider's prompt cache
+    cost_usd: float | None = None  # only when the provider reports it; never estimated here
 
 
 @dataclass(frozen=True)

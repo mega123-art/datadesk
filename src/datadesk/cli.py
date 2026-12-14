@@ -172,10 +172,18 @@ MAX_TEXT = 300
 
 def _labels(item: RetrievedItem) -> str:
     if item.item_type == "source_chunk":
-        where = item.evidence[0].locator if item.evidence else None
-        source = item.evidence[0].source_record_id if item.evidence else "?"
-        return f"source chunk · source {source} · {where}"
+        ref = item.evidence[0] if item.evidence else None
+        if ref is None:
+            return "source chunk · source unknown"
+        name = (
+            f"{ref.source_type} {ref.external_source_id}"
+            if ref.external_source_id
+            else str(ref.source_record_id)
+        )
+        return f"source chunk · source {name} · {ref.locator}"
     parts = [item.item_type.replace("_", " ")]
+    if item.version_number is not None:
+        parts[0] += f" v{item.version_number}"
     parts += [s for s in (item.lifecycle_status, item.review_status) if s]
     if item.epistemic_status:
         parts.append(f"epistemic {item.epistemic_status}")

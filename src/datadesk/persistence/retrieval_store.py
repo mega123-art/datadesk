@@ -21,7 +21,7 @@ from datadesk.memory.indexing import (
     METRIC_REPRESENTATION,
 )
 from datadesk.memory.retrieval import Candidate, RetrievalError, TraceRecord
-from datadesk.memory.retrieval_contracts import EvidenceRef, RetrievalRequest
+from datadesk.memory.retrieval_contracts import EntityName, EvidenceRef, RetrievalRequest
 from datadesk.persistence.index_store import vector_literal
 
 BM25_INDEX = "memory.search_projections_bm25_idx"
@@ -63,7 +63,8 @@ _CLAIM_COLUMNS = """
     v.lifecycle_status, v.review_status, v.epistemic_status, v.authority_kind,
     NULL::text AS approved_by, c.subject_entity_id,
     lower(v.valid_period) AS valid_from, upper(v.valid_period) AS valid_to,
-    NULL::uuid AS source_record_id, NULL::int AS chunk_start, NULL::int AS chunk_end
+    NULL::uuid AS source_record_id, NULL::int AS chunk_start, NULL::int AS chunk_end,
+    v.version_number, NULL::text AS source_type, NULL::text AS source_external_id
 """
 _METRIC_COLUMNS = """
     'metric_version' AS item_type, mv.id AS item_id,
@@ -72,14 +73,16 @@ _METRIC_COLUMNS = """
     mv.lifecycle_status, mv.review_status, NULL::text AS epistemic_status,
     'metric_registry' AS authority_kind, mv.approved_by, NULL::uuid AS subject_entity_id,
     lower(mv.valid_period) AS valid_from, upper(mv.valid_period) AS valid_to,
-    NULL::uuid AS source_record_id, NULL::int AS chunk_start, NULL::int AS chunk_end
+    NULL::uuid AS source_record_id, NULL::int AS chunk_start, NULL::int AS chunk_end,
+    mv.version_number, NULL::text AS source_type, NULL::text AS source_external_id
 """
 _CHUNK_COLUMNS = """
     'source_chunk' AS item_type, p.id AS item_id, p.searchable_text AS item_text,
     NULL::text AS lifecycle_status, NULL::text AS review_status, NULL::text AS epistemic_status,
     NULL::text AS authority_kind, NULL::text AS approved_by, NULL::uuid AS subject_entity_id,
     NULL::date AS valid_from, NULL::date AS valid_to,
-    s.id AS source_record_id, p.chunk_start, p.chunk_end
+    s.id AS source_record_id, p.chunk_start, p.chunk_end,
+    NULL::int AS version_number, s.source_type, s.external_source_id AS source_external_id
 """
 _CURRENT = "p.projection_state = 'current' AND p.embedding_model = :model"
 
@@ -110,7 +113,7 @@ WITH eligible AS MATERIALIZED (
 _OUT = (
     "item_type, item_id, item_text, lifecycle_status, review_status, epistemic_status, "
     "authority_kind, approved_by, subject_entity_id, valid_from, valid_to, source_record_id, "
-    "chunk_start, chunk_end"
+    "chunk_start, chunk_end, version_number, source_type, source_external_id"
 )
 
 
@@ -130,6 +133,9 @@ def _candidate(row: Row[Any]) -> Candidate:
         source_record_id=row.source_record_id,
         chunk_start=row.chunk_start,
         chunk_end=row.chunk_end,
+        version_number=row.version_number,
+        source_type=row.source_type,
+        source_external_id=row.source_external_id,
     )
 
 
@@ -230,7 +236,7 @@ class PostgresRetrievalStore:
             rows = conn.execute(
                 text(
                     "SELECT ce.claim_version_id, ce.source_record_id, ce.evidence_role, "
-                    "ce.locator, ce.excerpt, "
+                    "ce.locator, ce.excerpt, s.source_type, s.external_source_id, "
                     "((s.scope_type || ':' || coalesce(s.scope_id, '')) = "
                     "  ANY(CAST(:scopes AS text[])) "
                     " AND s.sensitivity = ANY(CAST(:levels AS text[])) "
@@ -246,7 +252,14 @@ class PostgresRetrievalStore:
             refs, withheld = found[row.claim_version_id]
             if row.visible:
                 refs.append(
-                    EvidenceRef(row.source_record_id, row.evidence_role, row.locator, row.excerpt)
+                    EvidenceRef(
+                        row.source_record_id,
+                        row.evidence_role,
+                        row.locator,
+                        row.excerpt,
+                        row.source_type,
+                        row.external_source_id,
+                    )
                 )
             else:
                 found[row.claim_version_id] = (refs, withheld + 1)
@@ -314,6 +327,23 @@ class PostgresRetrievalStore:
                 {"tenant": tenant, "keys": list(keys), "aliases": list(aliases)},
             ).all()
         return [r.id for r in rows]
+
+    def entity_names(self, tenant: str, entity_ids: Sequence[UUID]) -> list[EntityName]:
+        if not entity_ids:
+            return []
+        sql = text(
+            "SELECT e.id, e.entity_type, e.canonical_name FROM memory.business_entities e "
+            "JOIN tenants t ON t.id = e.tenant_id "
+            "WHERE t.slug = :tenant AND e.id = ANY(CAST(:ids AS uuid[]))"
+        )
+        params = {"tenant": tenant, "ids": list(entity_ids)}
+        if isinstance(self._bind, Engine):
+            with self._bind.connect() as conn:
+                rows = conn.execute(sql, params).all()
+        else:
+            rows = self._bind.execute(sql, params).all()
+        found = {row.id: EntityName(row.id, row.entity_type, row.canonical_name) for row in rows}
+        return [found[i] for i in entity_ids if i in found]
 
     def save_trace(self, tenant: str, trace: TraceRecord) -> UUID:
         params = {

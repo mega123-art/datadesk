@@ -81,7 +81,12 @@ class OpenRouterProvider:
             text=_text(message_body.get("content")),
             provider=self.name,
             model=data.get("model", spec.model),
-            usage=Usage(usage.get("prompt_tokens", 0), usage.get("completion_tokens", 0)),
+            usage=Usage(
+                usage.get("prompt_tokens", 0),
+                usage.get("completion_tokens", 0),
+                (usage.get("prompt_tokens_details") or {}).get("cached_tokens") or 0,
+                usage.get("cost"),  # OpenRouter reports the charge in US dollars
+            ),
             stop_reason=stop,
         )
 

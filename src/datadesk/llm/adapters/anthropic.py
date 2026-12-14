@@ -62,6 +62,10 @@ class AnthropicProvider:
             text="".join(block.text for block in response.content if block.type == "text"),
             provider=self.name,
             model=response.model,
-            usage=Usage(response.usage.input_tokens, response.usage.output_tokens),
+            usage=Usage(
+                response.usage.input_tokens,
+                response.usage.output_tokens,
+                getattr(response.usage, "cache_read_input_tokens", None) or 0,
+            ),  # the Messages API reports tokens, not dollars
             stop_reason=_STOP_REASONS.get(response.stop_reason or "", "other"),
         )
